@@ -1,0 +1,5 @@
+# Captures de jeu et exports personnels : jamais suivis (dépôt public)
+/private/
+
+# Copies de travail temporaires des agents
+/.claude/worktrees/
