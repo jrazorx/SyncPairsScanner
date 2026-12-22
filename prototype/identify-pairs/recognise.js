@@ -1,0 +1,649 @@
+// PROTOTYPE, throwaway. The part worth keeping: pixels in, readings out. No DOM, no file, no network.
+//
+// A picture is { width, height, data } with RGBA bytes in sRGB, as a canvas gives them.
+// Lengths inside a tile are written in pixels of the first phone measured, where two columns of tiles are
+// CELL px apart. `scale` converts them to the screenshot at hand.
+
+export const CELL = 155.3;
+
+/** Where the game draws each picture, measured from the corner of the tile's cell. */
+export const PLACES = {
+  trainer: { side: 144, dx: 0.2, dy: -2.3 },
+  circle: { side: 50.4, dx: 81.2, dy: 78.5 },
+  pentagon: { side: 63.6, dx: 70.7, dy: 71.8 },
+};
+
+/**
+ * The part of the tile that is compared, as a grid of `cols` by `rows` samples over a rectangle, and the samples
+ * that no star, icon, mark or band ever covers.
+ */
+export const AREAS = {
+  trainer: {
+    place: 'trainer', x: 13, y: 26, width: 112, height: 88, cols: 28, rows: 22,
+    visible: (u, v) =>
+      (v > 45 || u > 80) && // stars
+      !(u < 39 && v < 64) && // role
+      !(u < 30 && v < 95) && // medal
+      !(u < 13 + (v - 78) && v > 92) && // hexagon
+      !(u > 80 && v < 76) && // move types: up to three icons, on two columns
+      Math.hypot(u - 106, v - 104.5) > 36, // Pokemon frame
+  },
+  circle: {
+    place: 'circle', x: 82, y: 80, width: 48, height: 36, cols: 16, rows: 12,
+    visible: (u, v) => Math.hypot(u - 106.3, v - 103.7) < 23,
+  },
+  pentagon: {
+    place: 'pentagon', x: 77, y: 82, width: 56, height: 34, cols: 19, rows: 11,
+    visible: (u, v) => v > 84 + Math.abs(u - 105) * 0.55 && u > 79 && u < 126,
+  },
+  role: { x: 6, y: 40, width: 32, height: 24, cols: 16, rows: 12, visible: () => true },
+};
+
+/** The ring around the Pokemon, in the colour of the pair's type. Its lower part can be under the band. */
+const RING = { u: 106.3, v: 103.7, radius: 28.2, from: -200, to: 20, points: 23 };
+
+/**
+ * Average colour of each cell of a `cols` by `rows` grid laid over a rectangle of the picture. Every pixel counts
+ * for the share of it that lies in the cell, so a position between two pixels is fine.
+ * Writes r, g, b per cell into `out`, and the opacity into `alpha` when it is given.
+ */
+export function sampleGrid(picture, x, y, width, height, cols, rows, out, alpha) {
+  const { data, width: W, height: H } = picture;
+  const stepX = width / cols;
+  const stepY = height / rows;
+  for (let row = 0; row < rows; row++) {
+    const top = y + row * stepY;
+    const bottom = top + stepY;
+    const y0 = Math.floor(top);
+    const y1 = Math.ceil(bottom);
+    for (let col = 0; col < cols; col++) {
+      const left = x + col * stepX;
+      const right = left + stepX;
+      const x0 = Math.floor(left);
+      const x1 = Math.ceil(right);
+      let r = 0, g = 0, b = 0, a = 0, total = 0;
+      for (let py = y0; py < y1; py++) {
+        const wy = Math.min(py + 1, bottom) - Math.max(py, top);
+        for (let px = x0; px < x1; px++) {
+          const w = wy * (Math.min(px + 1, right) - Math.max(px, left));
+          total += w;
+          if (px < 0 || py < 0 || px >= W || py >= H) continue;
+          const s = (py * W + px) * 4;
+          const wa = w * data[s + 3];
+          r += wa * data[s];
+          g += wa * data[s + 1];
+          b += wa * data[s + 2];
+          a += wa;
+        }
+      }
+      const at = row * cols + col;
+      if (a > 0) {
+        out[at * 3] = r / a;
+        out[at * 3 + 1] = g / a;
+        out[at * 3 + 2] = b / a;
+      }
+      if (alpha) alpha[at] = a / total / 255;
+    }
+  }
+}
+
+/** The cells of an area's grid that no star, icon, mark or band ever covers. */
+export function visibleCells(area) {
+  if (area.cells) return area.cells;
+  const cells = [];
+  for (let row = 0; row < area.rows; row++)
+    for (let col = 0; col < area.cols; col++)
+      if (area.visible(area.x + ((col + 0.5) * area.width) / area.cols, area.y + ((row + 0.5) * area.height) / area.rows))
+        cells.push(row * area.cols + col);
+  return (area.cells = Uint16Array.from(cells));
+}
+
+const keep = (grid, cells) => {
+  const out = new Float32Array(cells.length * 3);
+  cells.forEach((cell, i) => { out[i * 3] = grid[cell * 3]; out[i * 3 + 1] = grid[cell * 3 + 1]; out[i * 3 + 2] = grid[cell * 3 + 2]; });
+  return out;
+};
+
+/** Samples a reference image as if the game had drawn it on a tile. */
+export function sampleReference(picture, area) {
+  const place = PLACES[area.place], k = picture.width / place.side;
+  const rgb = new Float32Array(area.cols * area.rows * 3), alpha = new Float32Array(area.cols * area.rows);
+  sampleGrid(picture, (area.x - place.dx) * k, (area.y - place.dy) * k, area.width * k, area.height * k, area.cols, area.rows, rgb, alpha);
+  const cells = visibleCells(area);
+  return { rgb: keep(rgb, cells), opaque: Uint8Array.from(cells, (cell) => (alpha[cell] >= 0.98 ? 1 : 0)) };
+}
+
+/** Samples an area of the tile whose cell starts at (x, y). */
+export function sampleTile(picture, x, y, scale, area) {
+  const grid = new Float32Array(area.cols * area.rows * 3);
+  sampleGrid(picture, x + area.x * scale, y + area.y * scale, area.width * scale, area.height * scale, area.cols, area.rows, grid);
+  return keep(grid, visibleCells(area));
+}
+
+/** The usual colour of the ring: the median of points spread over the part that no band covers. */
+export function ringColour(picture, x, y, scale) {
+  const points = [[], [], []];
+  for (let i = 0; i < RING.points; i++) {
+    const angle = ((RING.from + ((RING.to - RING.from) * i) / (RING.points - 1)) * Math.PI) / 180;
+    const px = Math.round(x + (RING.u + RING.radius * Math.cos(angle)) * scale - 0.5);
+    const py = Math.round(y + (RING.v + RING.radius * Math.sin(angle)) * scale - 0.5);
+    if (px < 0 || py < 0 || px >= picture.width || py >= picture.height) continue;
+    for (let c = 0; c < 3; c++) points[c].push(picture.data[(py * picture.width + px) * 4 + c]);
+  }
+  return points.map((list) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0);
+}
+
+/**
+ * Prepares reference images for quick comparison. `rgb` and `opaque` hold the visible samples only, one reference
+ * after the other. Samples where the picture is transparent count for nothing: the game's background shows there.
+ */
+export function prepare(count, size, rgb, opaque) {
+  const weights = new Float32Array(count * size * 3); // centred and normalised, so that a sum of products is the score
+  const masks = new Float32Array(count * size);
+  const used = new Uint16Array(count);
+  const energy = new Float32Array(count);
+  for (let index = 0; index < count; index++) {
+    const at = index * size;
+    let n = 0, sum = 0;
+    for (let i = at; i < at + size; i++) {
+      if (!opaque[i]) continue;
+      n++;
+      sum += rgb[i * 3] + rgb[i * 3 + 1] + rgb[i * 3 + 2];
+    }
+    used[index] = n;
+    if (!n) continue;
+    const mean = sum / (n * 3);
+    let e = 0;
+    for (let i = at; i < at + size; i++) if (opaque[i]) for (let c = 0; c < 3; c++) e += (rgb[i * 3 + c] - mean) ** 2;
+    energy[index] = Math.sqrt(e) || 1;
+    for (let i = at; i < at + size; i++) {
+      if (!opaque[i]) continue;
+      masks[i] = 1;
+      for (let c = 0; c < 3; c++) weights[i * 3 + c] = (rgb[i * 3 + c] - mean) / energy[index];
+    }
+  }
+  return { count, size, weights, masks, used, energy };
+}
+
+/**
+ * Normalised correlation of one tile with every reference: 1 means the same picture, whatever its brightness.
+ * `gaps`, when given, receives what is left once brightness and contrast are matched: the usual difference per
+ * sample, in levels from 0 to 255 at the brightness of the reference.
+ * The smallest references, with too few opaque samples to prove anything, get -1.
+ */
+export function correlate(tile, set, scores = new Float32Array(set.count), gaps) {
+  const { count, size, weights, masks, used, energy } = set;
+  const sums = new Float32Array(size), squares = new Float32Array(size);
+  for (let i = 0; i < size; i++) {
+    const r = tile[i * 3], g = tile[i * 3 + 1], b = tile[i * 3 + 2];
+    sums[i] = r + g + b;
+    squares[i] = r * r + g * g + b * b;
+  }
+  for (let index = 0, at = 0; index < count; index++, at += size) {
+    const n = used[index] * 3;
+    if (n < size * 0.6) { scores[index] = -1; if (gaps) gaps[index] = 255; continue; }
+    let dot = 0, sum = 0, square = 0;
+    for (let i = 0, t = 0, w = at * 3; i < size; i++, t += 3, w += 3) {
+      const m = masks[at + i];
+      dot += tile[t] * weights[w] + tile[t + 1] * weights[w + 1] + tile[t + 2] * weights[w + 2];
+      sum += m * sums[i];
+      square += m * squares[i];
+    }
+    const spread = square - (sum * sum) / n;
+    scores[index] = spread > n ? dot / Math.sqrt(spread) : -1;
+    // dot / energy is the brightness of the tile compared with the reference: about 1, or 0.5 when dimmed.
+    if (gaps) gaps[index] = dot > 0 ? Math.min(255, (Math.sqrt(Math.max(0, spread - dot * dot) / n) * energy[index]) / dot) : 255;
+  }
+  return scores;
+}
+
+// ---------------------------------------------------------------- Finding the tiles
+
+export const COLUMNS = 4;
+
+/** The edge map of a tile: CELLS by CELLS cells, over one whole pitch, starting a little above and left of the tile. */
+export const EDGE = { cells: 26, x: -7, y: -9 };
+
+/** Brightness of the picture at about `width` px wide, and how strong its edges are. */
+export function edgeMap(picture, width = 360) {
+  const W = Math.min(width, picture.width);
+  const factor = picture.width / W;
+  const H = Math.floor(picture.height / factor);
+  const light = new Float32Array(W * H);
+  const { data } = picture;
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.floor(y * factor), y1 = Math.max(y0 + 1, Math.floor((y + 1) * factor));
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.floor(x * factor), x1 = Math.max(x0 + 1, Math.floor((x + 1) * factor));
+      let sum = 0;
+      for (let py = y0; py < y1; py++)
+        for (let px = x0; px < x1; px++) {
+          const s = (py * picture.width + px) * 4;
+          sum += data[s] * 0.3 + data[s + 1] * 0.59 + data[s + 2] * 0.11;
+        }
+      light[y * W + x] = sum / ((y1 - y0) * (x1 - x0));
+    }
+  }
+  const edges = new Float32Array(W * H);
+  for (let y = 1; y < H - 1; y++)
+    for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      // Strong edges are capped, so that a few of them do not outweigh the layout.
+      edges[i] = Math.min(60, Math.abs(light[i + 1] - light[i - 1])) + Math.min(60, Math.abs(light[i + W] - light[i - W]));
+    }
+  // Summed-area table: the total of any rectangle in four reads.
+  const sums = new Float64Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++) {
+    let line = 0;
+    for (let x = 0; x < W; x++) {
+      line += edges[y * W + x];
+      sums[(y + 1) * (W + 1) + x + 1] = sums[y * (W + 1) + x + 1] + line;
+    }
+  }
+  return { width: W, height: H, factor, sums };
+}
+
+/** Total of the edges above and left of a point, which may fall between two pixels. */
+function total(map, x, y) {
+  x = Math.max(0, Math.min(map.width - 0.001, x));
+  y = Math.max(0, Math.min(map.height - 0.001, y));
+  const ix = x | 0, iy = y | 0, fx = x - ix, fy = y - iy, w = map.width + 1, i = iy * w + ix;
+  const s = map.sums;
+  return (s[i] * (1 - fx) + s[i + 1] * fx) * (1 - fy) + (s[i + w] * (1 - fx) + s[i + w + 1] * fx) * fy;
+}
+
+/** Adds to `out` the edge map of the tile whose cell starts at (x, y), in pixels of the reduced picture. */
+export function addTileEdges(map, x, y, pitch, out, cells = EDGE.cells) {
+  const step = pitch / cells, left = x + (EDGE.x / CELL) * pitch, top = y + (EDGE.y / CELL) * pitch;
+  const n = cells + 1;
+  const corners = (addTileEdges.corners ??= new Float64Array((EDGE.cells + 1) ** 2));
+  for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) corners[row * n + col] = total(map, left + col * step, top + row * step);
+  for (let row = 0; row < cells; row++)
+    for (let col = 0; col < cells; col++) {
+      const i = row * n + col;
+      out[row * cells + col] += (corners[i + n + 1] - corners[i + n] - corners[i + 1] + corners[i]) / (step * step);
+    }
+  return out;
+}
+
+export function similarity(a, b, from = 0, to = a.length) {
+  let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+  const n = to - from;
+  for (let i = from; i < to; i++) { sa += a[i]; sb += b[i]; saa += a[i] * a[i]; sbb += b[i] * b[i]; sab += a[i] * b[i]; }
+  const va = saa - (sa * sa) / n, vb = sbb - (sb * sb) / n;
+  return va > 1e-3 && vb > 1e-3 ? (sab - (sa * sb) / n) / Math.sqrt(va * vb) : 0;
+}
+
+/** Four evenly spaced columns: full of edges inside the tiles, nearly none between them. */
+function findColumns(map, y0, y1) {
+  const profile = new Float64Array(map.width + 1);
+  for (let x = 0; x <= map.width; x++) profile[x] = total(map, x, y1) - total(map, x, y0);
+  const at = (x) => { const i = Math.min(map.width - 1, x | 0); return profile[i] + (profile[i + 1] - profile[i]) * (x - i); };
+  const mean = (a, b) => (at(b) - at(a)) / (b - a);
+  let best = { score: -Infinity };
+  const test = (pitch, left) => {
+    if (left - pitch * 0.08 < 0 || left + pitch * (COLUMNS - 0.02) > map.width) return;
+    let inside = 0, between = 0;
+    for (let c = 0; c < COLUMNS; c++) inside += mean(left + (c + 0.04) * pitch, left + (c + 0.86) * pitch);
+    for (let c = 0; c <= COLUMNS; c++) between += mean(left + (c - 0.08) * pitch, left + (c - 0.02) * pitch);
+    const score = inside / COLUMNS - between / (COLUMNS + 1);
+    if (score > best.score) best = { score, pitch, left };
+  };
+  for (let pitch = map.width * 0.12; pitch <= map.width * 0.25; pitch += 0.5)
+    for (let left = pitch * 0.08; left < map.width - pitch * 3.9; left += 1) test(pitch, left);
+  const { pitch: p, left: l } = best;
+  for (let pitch = p - 0.6; pitch <= p + 0.6; pitch += 0.1) for (let left = l - 1.2; left <= l + 1.2; left += 0.2) test(pitch, left);
+  return best;
+}
+
+/** The layout with cells twice as large, for a first quick search. */
+function half(layout) {
+  const n = EDGE.cells / 2, out = new Float32Array(n * n);
+  for (let i = 0; i < layout.length; i++) out[((i / EDGE.cells) >> 1) * n + ((i % EDGE.cells) >> 1)] += layout[i] / 4;
+  return out;
+}
+
+/** The height at which rows start, from 0 to one pitch: the one where rows of tiles look most like the layout. */
+function findTop(map, { pitch, left }, layout) {
+  const small = half(layout), cells = EDGE.cells / 2, sum = new Float32Array(cells * cells);
+  const heights = [];
+  const step = 2;
+  for (let y = 0; y + pitch * 0.9 < map.height; y += step) {
+    sum.fill(0);
+    for (let col = 0; col < COLUMNS; col++) addTileEdges(map, left + col * pitch, y, pitch, sum, cells);
+    heights.push(similarity(sum, small));
+  }
+  const at = (y) => { const i = y / step, a = i | 0; return a + 1 >= heights.length ? 0 : heights[a] + (heights[a + 1] - heights[a]) * (i - a); };
+  let best = { score: 0, top: 0 };
+  for (let top = 0; top < pitch; top += 0.5) {
+    let score = 0;
+    for (let y = top; y < map.height - pitch * 0.9; y += pitch) score += Math.max(0, at(y) - 0.3);
+    if (score > best.score) best = { score, top };
+  }
+  return best.top;
+}
+
+/** Every cell of the grid, and how well its top half and its bottom half look like a tile. */
+function cellsOf(map, { pitch, left, top }, layout) {
+  const edges = new Float32Array(EDGE.cells ** 2), middle = (EDGE.cells / 2) * EDGE.cells, cells = [];
+  for (let row = 0, y = top; y < map.height - pitch * 0.85; row++, y += pitch)
+    for (let col = 0; col < COLUMNS; col++) {
+      edges.fill(0);
+      addTileEdges(map, left + col * pitch, y, pitch, edges);
+      cells.push({ row, col, x: left + col * pitch, y, upper: similarity(edges, layout, 0, middle), lower: similarity(edges, layout, middle) });
+    }
+  return cells;
+}
+
+/** A cut tile looks right on one side only, so both halves must fit. */
+export const isTile = (cell) => cell.upper > 0.4 && cell.lower > 0.4;
+
+/** Slides and stretches the grid until the average of its tiles fits the layout best. */
+function settle(map, grid, layout) {
+  const cells = cellsOf(map, grid, layout).filter(isTile);
+  if (!cells.length) return grid;
+  const sum = new Float32Array(EDGE.cells ** 2);
+  const middleRow = (Math.min(...cells.map((c) => c.row)) + Math.max(...cells.map((c) => c.row))) / 2;
+  const fit = ({ pitch, left, top }) => {
+    sum.fill(0);
+    for (const { row, col } of cells) addTileEdges(map, left + col * pitch, top + row * pitch, pitch, sum);
+    return similarity(sum, layout);
+  };
+  let best = { ...grid }, score = fit(best);
+  for (let step = 1.6; step >= 0.1; step /= 2)
+    for (let again = true; again; ) {
+      again = false;
+      // The pitch is stretched around the middle of the tiles, so that the three moves do not undo each other.
+      for (const [dx, dy, dp] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 0.3], [0, 0, -0.3]]) {
+        const p = best.pitch + dp * step;
+        const next = { pitch: p, left: best.left + dx * step - 1.5 * dp * step, top: best.top + dy * step - middleRow * dp * step };
+        const s = fit(next);
+        if (s > score + 1e-5) { best = next; score = s; again = true; }
+      }
+    }
+  return best;
+}
+
+/**
+ * Finds the grid, then the tiles on it. `layout` is the average edge map of a tile, made from known tiles.
+ * Returns positions in pixels of the picture.
+ */
+export function findTiles(picture, layout) {
+  const map = edgeMap(picture);
+  let columns = findColumns(map, 0, map.height);
+  let top = findTop(map, columns, layout);
+  const first = cellsOf(map, { ...columns, top }, layout).filter(isTile);
+  if (first.length) {
+    // The columns again, on the rows of tiles only: the rest of the screen no longer counts.
+    columns = findColumns(map, Math.min(...first.map((c) => c.y)), Math.max(...first.map((c) => c.y)) + columns.pitch * 0.9);
+    top = findTop(map, columns, layout);
+  }
+  const grid = settle(map, { pitch: columns.pitch, left: columns.left, top }, layout);
+  const f = map.factor;
+  const cells = cellsOf(map, grid, layout).map((c) => ({ ...c, x: c.x * f, y: c.y * f }));
+  return { pitch: grid.pitch * f, left: grid.left * f, top: grid.top * f, cells, tiles: cells.filter(isTile) };
+}
+
+// ---------------------------------------------------------------- The reference file
+
+/** One small file for everything: a header in JSON, then the samples of the pictures. */
+export function packReference(header, blocks) {
+  const text = new TextEncoder().encode(JSON.stringify({ ...header, blocks: blocks.map((b) => ({ name: b.name, bytes: b.bytes.length })) }));
+  const out = new Uint8Array(4 + text.length + blocks.reduce((sum, b) => sum + b.bytes.length, 0));
+  new DataView(out.buffer).setUint32(0, text.length);
+  out.set(text, 4);
+  let at = 4 + text.length;
+  for (const b of blocks) { out.set(b.bytes, at); at += b.bytes.length; }
+  return out;
+}
+
+export function loadReference(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0);
+  const header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + length)));
+  const blocks = {};
+  let at = 4 + length;
+  for (const b of header.blocks) { blocks[b.name] = bytes.subarray(at, at + b.bytes); at += b.bytes; }
+  const set = (name) => {
+    const size = visibleCells(AREAS[name === 'roles' ? 'role' : name]).length;
+    const rgb = blocks[name], opaque = blocks[name + 'Opaque'];
+    return prepare(opaque.length / size, size, rgb, opaque);
+  };
+  return {
+    pairs: header.pairs,
+    layout: Float32Array.from(header.layout),
+    trainer: set('trainer'),
+    circle: set('circle'),
+    pentagon: set('pentagon'),
+    /** The pentagon set only holds the pictures of the pairs that may have that frame. */
+    pentagonOf: new Map(header.pentagonPictures.map((picture, i) => [picture, i])),
+    role: header.roles ? set('roles') : null,
+    roles: header.roles,
+    types: header.types,
+  };
+}
+
+// ---------------------------------------------------------------- Reading a screenshot
+
+const argMax = (list) => { let best = 0; for (let i = 1; i < list.length; i++) if (list[i] > list[best]) best = i; return best; };
+
+/** Score of one reference only, at a given place. */
+function scoreAt(picture, x, y, scale, area, set, index) {
+  const one = { count: 1, size: set.size, weights: set.weights.subarray(index * set.size * 3, (index + 1) * set.size * 3), masks: set.masks.subarray(index * set.size, (index + 1) * set.size), used: set.used.subarray(index, index + 1), energy: set.energy.subarray(index, index + 1) };
+  return correlate(sampleTile(picture, x, y, scale, area), one)[0];
+}
+
+/**
+ * Corrects the grid with the portraits themselves. A few tiles are identified, each one is slid until it fits its
+ * portrait best, and the grid that passes through these places is kept.
+ */
+export function alignGrid(picture, grid, reference, wanted = 8) {
+  const scale = grid.pitch / CELL, area = AREAS.trainer, set = reference.trainer;
+  const anchors = [];
+  const candidates = [...grid.tiles].sort((a, b) => b.upper + b.lower - a.upper - a.lower).slice(0, wanted);
+  for (const tile of candidates) {
+    const index = argMax(correlate(sampleTile(picture, tile.x, tile.y, scale, area), set));
+    let { x, y } = tile, score = scoreAt(picture, x, y, scale, area, set, index);
+    for (let step = 2 * scale; step > 0.1 * scale; step /= 2)
+      for (let again = true, turns = 0; again && turns < 6; turns++) {
+        again = false;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const s = scoreAt(picture, x + dx * step, y + dy * step, scale, area, set, index);
+          if (s > score) { x += dx * step; y += dy * step; score = s; again = true; }
+        }
+      }
+    if (score > 0.95) anchors.push({ row: tile.row, col: tile.col, x, y, score });
+  }
+  if (anchors.length < 3) return { ...grid, anchors };
+  // Least squares for left, top and pitch, once more without the anchors that do not agree.
+  const solve = (list) => {
+    const n = list.length, mean = (f) => list.reduce((s, a) => s + f(a), 0) / n;
+    const mc = mean((a) => a.col), mr = mean((a) => a.row), mx = mean((a) => a.x), my = mean((a) => a.y);
+    let up = 0, down = 0;
+    for (const a of list) { up += (a.col - mc) * (a.x - mx) + (a.row - mr) * (a.y - my); down += (a.col - mc) ** 2 + (a.row - mr) ** 2; }
+    const pitch = down ? up / down : grid.pitch;
+    return { pitch, left: mx - mc * pitch, top: my - mr * pitch };
+  };
+  let fit = solve(anchors);
+  const close = anchors.filter((a) => Math.hypot(a.x - fit.left - a.col * fit.pitch, a.y - fit.top - a.row * fit.pitch) < 1 * scale);
+  if (close.length >= 3) fit = solve(close);
+  const move = (c) => ({ ...c, x: fit.left + c.col * fit.pitch, y: fit.top + c.row * fit.pitch });
+  return { ...fit, cells: grid.cells.map(move), tiles: grid.tiles.map(move), anchors: close };
+}
+
+/** What each part of a tile looks like, before deciding which pair it is. */
+export function scoreTile(picture, x, y, scale, reference) {
+  const at = (area, set) => {
+    const gaps = new Float32Array(set.count), sample = sampleTile(picture, x, y, scale, area);
+    return { scores: correlate(sample, set, undefined, gaps), gaps, sample };
+  };
+  return {
+    trainer: at(AREAS.trainer, reference.trainer),
+    circle: at(AREAS.circle, reference.circle),
+    pentagon: at(AREAS.pentagon, reference.pentagon),
+    role: reference.role && at(AREAS.role, reference.role),
+    ring: ringColour(picture, x, y, scale),
+  };
+}
+
+// ---------------------------------------------------------------- Deciding which pair it is
+
+/**
+ * How far a tile may be from the right picture, in levels from 0 to 255, and how sure the role must be.
+ * Set on the setup pairs only: see the measurements.
+ */
+export const LIMITS = { trainer: 14, pokemon: 20, role: 0.9, ring: 40, avatar: 20 };
+
+/** Rates every pair of the list against one tile. */
+export function ratePairs(scores, reference) {
+  const { trainer, circle, pentagon, role, ring } = scores;
+  const roleIndex = argMax(role.scores);
+  const roleSeen = role.scores[roleIndex] >= LIMITS.role ? reference.roles[roleIndex] : null;
+  // Ring colours are close for some types, so the type is only checked against the pair, never read on its own.
+  const typeGap = {};
+  for (const type in reference.types) typeGap[type] = Math.hypot(...reference.types[type].map((v, c) => v - ring[c]));
+  let closestTrainer = 255;
+  // `unknown` holds the pictures of a pair that a test pretends not to know.
+  for (let i = 0; i < trainer.gaps.length; i++) if (trainer.gaps[i] < closestTrainer && !reference.unknown?.has(i)) closestTrainer = trainer.gaps[i];
+
+  const rated = reference.pairs.map((pair) => {
+    let t = pair.looks.length ? 255 : null, look = -1, p = 255, frame = 'circle';
+    for (const i of pair.looks) if (trainer.gaps[i] < t) { t = trainer.gaps[i]; look = i; }
+    for (const i of pair.pokemon) {
+      if (circle.gaps[i] < p) { p = circle.gaps[i]; frame = 'circle'; }
+      const k = reference.pentagonOf.get(i);
+      if (k !== undefined && pentagon.gaps[k] < p) { p = pentagon.gaps[k]; frame = 'pentagon'; }
+    }
+    return {
+      pair, t, p, look, frame,
+      roleFits: roleSeen === pair.role,
+      // The five-sided frame has no ring at the places that are read.
+      typeFits: frame === 'pentagon' || typeGap[pair.type] <= LIMITS.ring,
+    };
+  });
+  return { rated, roleSeen, closestTrainer };
+}
+
+/**
+ * Reads one tile. The reading is sure when exactly one pair of the list fits: its trainer and its Pokemon are both
+ * close to the tile, and the tile shows its role and its type.
+ * The Player's avatar is in no picture, so a Player pair fits when no trainer does. `checkAvatar` confirms it later.
+ */
+export function decide(scores, reference) {
+  const { rated, roleSeen, closestTrainer } = ratePairs(scores, reference);
+  const fits = [], near = [];
+  for (const r of rated) {
+    const trainerFits = r.t === null ? closestTrainer > LIMITS.avatar : r.t <= LIMITS.trainer;
+    if (trainerFits && r.p <= LIMITS.pokemon && r.roleFits && r.typeFits) fits.push(r);
+    // How far from fitting, 1 being the limit. A wrong role or type costs as much as one limit.
+    r.distance = (r.t === null ? (closestTrainer > LIMITS.avatar ? 0.5 : 3) : r.t / LIMITS.trainer) + r.p / LIMITS.pokemon + (r.roleFits ? 0 : 1) + (r.typeFits ? 0 : 1);
+    near.push(r);
+  }
+  near.sort((a, b) => a.distance - b.distance);
+  const best = near[0];
+  const reasons = [];
+  if (!fits.length) {
+    if (best.t !== null && best.t > LIMITS.trainer) reasons.push('trainer');
+    if (best.t === null && closestTrainer <= LIMITS.avatar) reasons.push('trainer');
+    if (best.p > LIMITS.pokemon) reasons.push('Pokemon');
+    if (!best.roleFits) reasons.push('role');
+    if (!best.typeFits) reasons.push('type');
+  } else if (fits.length > 1) reasons.push('several pairs fit');
+  return { pair: best.pair, sure: fits.length === 1, reasons, best, second: near[1], fits: fits.map((f) => f.pair.key), roleSeen, closestTrainer };
+}
+
+// ---------------------------------------------------------------- Checking the tiles of a scan against each other
+
+/** Usual difference between two portraits cut from tiles, once brightness and contrast are matched. */
+export function portraitGap(a, b) {
+  const n = a.length;
+  let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+  for (let i = 0; i < n; i++) { sa += a[i]; sb += b[i]; saa += a[i] * a[i]; sbb += b[i] * b[i]; sab += a[i] * b[i]; }
+  const va = saa - (sa * sa) / n, vb = sbb - (sb * sb) / n, cov = sab - (sa * sb) / n;
+  return cov > 0 ? Math.sqrt(Math.max(0, va - (cov * cov) / vb) / n) * Math.max(1, Math.sqrt(vb / va)) : 255;
+}
+
+/**
+ * The Player's avatar is the same on all their tiles. A tile read as a Player pair stays sure only when another
+ * Player pair of the scan shows the same portrait.
+ */
+export function checkAvatar(readings, limit = LIMITS.trainer) {
+  const players = readings.filter((r) => r.pair.player && r.portrait);
+  for (const r of players) {
+    r.avatarGap = Math.min(255, ...players.filter((o) => o.pair.key !== r.pair.key).map((o) => portraitGap(r.portrait, o.portrait)));
+    if (r.avatarGap > limit && r.sure) { r.sure = false; r.reasons = [...r.reasons, 'unknown trainer']; }
+  }
+  return readings;
+}
+
+// ---------------------------------------------------------------- One tab, all its screenshots together
+
+/** The bar on the right of the list: a plain grey-green mark, a little right of the last column. */
+export function readScrollBar(picture, grid) {
+  const scale = grid.pitch / CELL;
+  const x = Math.round(grid.left + 4 * grid.pitch + 13.5 * scale), side = Math.round(5 * scale);
+  const light = (px, y) => { const s = (y * picture.width + px) * 4; return picture.data[s] * 0.3 + picture.data[s + 1] * 0.59 + picture.data[s + 2] * 0.11; };
+  let best = null, from = -1;
+  for (let y = 0; y <= picture.height; y++) {
+    const dark = y < picture.height && light(x, y) < 185 && light(x + side, y) - light(x, y) > 35 && light(x - side, y) - light(x, y) > 35;
+    if (dark && from < 0) from = y;
+    if (!dark && from >= 0) { if (!best || y - from > best.bottom - best.top) best = { top: from, bottom: y }; from = -1; }
+  }
+  return best;
+}
+
+/**
+ * Number of the row, in the whole list, of a tile at height `y`. `screen` tells where this phone draws the list:
+ * the ends of the scroll bar's track, and the height of the first row when the list is at the top.
+ */
+export function rowInList(y, bar, pitch, total, screen) {
+  const rows = Math.ceil(total / COLUMNS), track = screen.trackBottom - screen.trackTop;
+  const lastTop = screen.trackBottom - (138 / CELL) * pitch; // where the last row stops when the list is at the bottom
+  const hidden = Math.max(0, screen.firstRow + (rows - 1) * pitch - lastTop);
+  const share = (bar.top - screen.trackTop) / (track - (bar.bottom - bar.top));
+  return (y - screen.firstRow + share * hidden) / pitch;
+}
+
+/** Pairs that nothing on a tile tells apart: same pictures, same role, same type. */
+export function twinsOf(pairs) {
+  const groups = new Map();
+  for (const p of pairs) {
+    const id = JSON.stringify([p.looks, p.pokemon, p.role, p.type]);
+    groups.set(id, [...(groups.get(id) ?? []), p]);
+  }
+  return [...groups.values()].filter((g) => g.length > 1).map((g) => g.sort((a, b) => b.released - a.released));
+}
+
+/**
+ * Gathers the readings of one tab. Each one has the number of its place in the list, `place`, or null when unknown.
+ * Returns one entry per place, sure or doubtful, with the reasons.
+ */
+export function gather(readings, reference) {
+  checkAvatar(readings);
+  const places = new Map();
+  readings.forEach((r, i) => { const id = r.place ?? `?${i}`; places.set(id, [...(places.get(id) ?? []), r]); });
+  const entries = [...places].map(([place, list]) => {
+    // The same row on two screenshots: the clearest view speaks, and any disagreement is a doubt.
+    const best = [...list].sort((a, b) => b.sure - a.sure || a.best.distance - b.best.distance)[0];
+    const agree = list.every((r) => r.pair.key === best.pair.key);
+    return { place, pair: best.pair, sure: best.sure && agree, reasons: agree ? best.reasons : [...best.reasons, 'two views disagree'], fits: best.fits, views: list.length, best };
+  });
+  // Twins: the list goes from the newest to the oldest, so the first tile is most likely the last one released.
+  for (const group of twinsOf(reference.pairs)) {
+    const keys = new Set(group.map((p) => p.key));
+    entries.filter((e) => keys.has(e.pair.key)).sort((a, b) => a.place - b.place).forEach((e, i) => {
+      e.pair = group[Math.min(i, group.length - 1)];
+      e.sure = false;
+      e.reasons = ['nothing tells it from its twin'];
+    });
+  }
+  // A pair appears once in the list. Read at two places, at least one reading is wrong.
+  for (const list of Map.groupBy ? Map.groupBy(entries, (e) => e.pair.key).values() : groupByKey(entries))
+    if (list.length > 1) for (const e of list) { e.sure = false; e.reasons = [...e.reasons, 'read at two places']; }
+  return entries.sort((a, b) => a.place - b.place);
+}
+function groupByKey(entries) {
+  const groups = new Map();
+  for (const e of entries) groups.set(e.pair.key, [...(groups.get(e.pair.key) ?? []), e]);
+  return groups.values();
+}
