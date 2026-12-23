@@ -33,9 +33,9 @@ for (const s of shots) for (const t of s.tiles) {
 // The scanner sees one tab at a time, and all the tiles of it, whatever the split.
 for (const tab of new Set(rows.map((r) => r.tab))) {
   const list = rows.filter((r) => r.tab === tab);
-  checkAvatar(list.map((r) => r.read));
+  checkAvatar(list.map((r) => r.read), reference);
   // One unknown pair at a time, among readings that are otherwise the usual ones.
-  for (const r of list) if (r.unknown.pair.player) checkAvatar([...list.filter((o) => o !== r).map((o) => ({ ...o.read })), r.unknown]);
+  for (const r of list) if (r.unknown.pair.player) checkAvatar([...list.filter((o) => o !== r).map((o) => ({ ...o.read })), r.unknown], reference);
 }
 const mine = rows.filter((r) => isSetupPair(r.tile.pair) !== final);
 const name = (r) => `${r.truth.name} [${r.tile.tab} ${r.shot}${r.whole ? '' : ', cut'}]`;

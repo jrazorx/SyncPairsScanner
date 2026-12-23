@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE: which sync pair is on each tile?</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; font: 15px/1.45 system-ui, sans-serif; }
+  body { margin: 0 auto; max-width: 1100px; padding: 16px; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; } h2 { font-size: 1rem; margin: 20px 0 8px; } small { opacity: .75; font-weight: normal; }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
+  button, input { font: inherit; } button { padding: 8px 14px; } #workers { width: 4em; }
+  th { text-align: left; padding: 3px 16px 3px 0; font-weight: 600; vertical-align: top; white-space: nowrap; } td { padding: 3px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  figure { display: flex; gap: 8px; margin: 0; padding: 6px; border: 1px solid #8885; border-left: 5px solid #2a9d5c; border-radius: 6px; font-size: .85rem; }
+  figure i { flex: none; width: 76px; height: 76px; border-radius: 4px; }
+  .doubt { border-left-color: #e0a100; } .wrong { border-left-color: #d33; }
+  body:not(.all) section:not(.has-doubt), body:not(.all) .sure { display: none; }
+</style>
+<h1>PROTOTYPE: which sync pair is on each tile?</h1>
+<p id="facts">Loading the reference file…</p>
+<div class="bar">
+  <button id="local" hidden></button>
+  <label>Pick screenshots <input id="pick" type="file" accept="image/*" multiple></label>
+  <label>Workers <input id="workers" type="number" min="1" max="8" value="2"></label>
+  <label><input id="only" type="checkbox" checked> only show the doubtful tiles</label>
+</div>
+<p id="state" role="status"></p>
+<table id="summary"></table>
+<div id="tiles"></div>
+<script type="module" src="page.js"></script>
+</html>

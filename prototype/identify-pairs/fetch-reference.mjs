@@ -55,6 +55,14 @@ const monsterBase = new Map(table('MonsterBase').map((m) => [String(m.monsterBas
 const monsterActor = new Map(table('Monster').map((m) => [String(m.monsterId), monsterBase.get(String(m.monsterBaseId))]));
 const evolutions = table('MonsterEvolution');
 
+// The tracker has two Player & Alcremie entries with the same ids, and a picture that matches neither. The game has
+// seven such pairs, one per form, and the form does not tell the two entries apart. So both get the seven pictures.
+const heroBases = new Set(table('TrainerBase').filter((b) => b.actorId === 'hero').map((b) => String(b.id)));
+const heroPokemon = table('Trainer').filter((t) => heroBases.has(String(t.trainerBaseId))).map((t) => monsterActor.get(String(t.monsterId)));
+const sharedIds = new Set(keyed.map((p) => p.trainerId).filter((id, i, all) => all.indexOf(id) !== i));
+/** The tracker writes the Pokemon's number of a second entry as `0869|2`. */
+const playerForms = (pair) => heroPokemon.filter((actor) => actor?.startsWith(`pm${pair.pokemonNumber.split('|')[0]}_`));
+
 const trainerPath = (id) => `masters/data/actor/Trainer/${id}/${id}_128.png`;
 const pokemonPath = (id) => `masters/data/actor/Monster/${id}/${id}_128.png`;
 const wanted = new Set();
@@ -81,7 +89,8 @@ const pairs = keyed.map((pair) => {
     if (pair.syncPairEXColor) add('ex-outfit', `${dressOfTrainer.get(pair.trainerId) ?? `${base}_01`}_expose`);
   }
 
-  const stages = [pair.pokemonActorId];
+  const forms = !pair.trainerActorId && sharedIds.has(pair.trainerId) ? playerForms(pair) : [];
+  const stages = forms.length ? forms : [pair.pokemonActorId];
   for (const e of evolutions) {
     if (String(e.trainerId) !== pair.trainerId) continue;
     for (const id of [e.monsterIdCurrent, e.monsterIdNext]) {
@@ -134,4 +143,5 @@ const count = (look) => pairs.filter((pair) => pair.looks.some((l) => l.look ===
 console.log(`${pairs.length} pairs, ${wanted.size} pictures, ${(bytes / 1e6).toFixed(1)} MB in ${REFERENCE}`);
 console.log(`normal ${count('normal')}, EX pose ${count('ex-pose')}, EX outfit ${count('ex-outfit')}, Player ${pairs.filter((p) => p.player).length}`);
 console.log(`pairs whose Pokemon evolves: ${pairs.filter((pair) => pair.pokemon.length > 1).length}`);
+for (const p of pairs.filter((x) => x.player && x.pokemon.length > 1 || x.key.startsWith('001|0869'))) console.log(`${p.name} [${p.key}]: ${p.pokemon.map((x) => x.file.replace('.png', '')).join(', ')}`);
 console.log(problems.length ? problems.join('\n') : 'no picture missing');

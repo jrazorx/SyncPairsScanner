@@ -1,6 +1,6 @@
 // PROTOTYPE, throwaway. Maps which pixels of a tile always show the trainer, or the Pokemon.
 //
-//   node explore-mask.mjs
+//   node measure-mask.mjs
 //
 // Draws the right reference image over each setup tile and counts, pixel by pixel, how often the tile differs.
 import { isMainThread, isSetupPair, loadPokemon, loadScreenshot, loadTrainer, pairByKey, runPool, savePng, serveJobs, sheet, truth } from './lib-node.mjs';
@@ -85,7 +85,7 @@ serveJobs(import.meta.url, ({ screenshot, tiles }) => {
       const e = mean(map, 100, 120, 100, 120);
       if (!pokemon || e < pokemon.e) pokemon = { e, map };
     }
-    return { tile, trainer, pokemon, tera: pair.tags.length > 0 };
+    return { tile, trainer, pokemon, tera: pair.tera };
   });
 });
 

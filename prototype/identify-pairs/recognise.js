@@ -409,10 +409,12 @@ export function loadReference(buffer) {
     const rgb = blocks[name], opaque = blocks[name + 'Opaque'];
     return prepare(opaque.length / size, size, rgb, opaque);
   };
+  const trainer = set('trainer');
   return {
     pairs: header.pairs,
     layout: Float32Array.from(header.layout),
-    trainer: set('trainer'),
+    trainer,
+    avatarSamples: alwaysOpaque(trainer),
     circle: set('circle'),
     pentagon: set('pentagon'),
     /** The pentagon set only holds the pictures of the pairs that may have that frame. */
@@ -421,6 +423,20 @@ export function loadReference(buffer) {
     roles: header.roles,
     types: header.types,
   };
+}
+
+/**
+ * The samples where nearly every trainer stands. Around them the background shows, and it changes from tile to tile:
+ * grey, gold or rainbow, after the pair's rarity.
+ */
+function alwaysOpaque({ count, size, masks }, share = 0.95) {
+  const out = [];
+  for (let i = 0; i < size; i++) {
+    let n = 0;
+    for (let index = 0; index < count; index++) n += masks[index * size + i];
+    if (n >= share * count) out.push(i);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- Reading a screenshot
@@ -507,15 +523,15 @@ export function ratePairs(scores, reference) {
   for (let i = 0; i < trainer.gaps.length; i++) if (trainer.gaps[i] < closestTrainer && !reference.unknown?.has(i)) closestTrainer = trainer.gaps[i];
 
   const rated = reference.pairs.map((pair) => {
-    let t = pair.looks.length ? 255 : null, look = -1, p = 255, frame = 'circle';
+    let t = pair.looks.length ? 255 : null, look = -1, p = 255, picture = -1, frame = 'circle';
     for (const i of pair.looks) if (trainer.gaps[i] < t) { t = trainer.gaps[i]; look = i; }
     for (const i of pair.pokemon) {
-      if (circle.gaps[i] < p) { p = circle.gaps[i]; frame = 'circle'; }
+      if (circle.gaps[i] < p) { p = circle.gaps[i]; picture = i; frame = 'circle'; }
       const k = reference.pentagonOf.get(i);
-      if (k !== undefined && pentagon.gaps[k] < p) { p = pentagon.gaps[k]; frame = 'pentagon'; }
+      if (k !== undefined && pentagon.gaps[k] < p) { p = pentagon.gaps[k]; picture = i; frame = 'pentagon'; }
     }
     return {
-      pair, t, p, look, frame,
+      pair, t, p, look, picture, frame,
       roleFits: roleSeen === pair.role,
       // The five-sided frame has no ring at the places that are read.
       typeFits: frame === 'pentagon' || typeGap[pair.type] <= LIMITS.ring,
@@ -567,10 +583,11 @@ export function portraitGap(a, b) {
  * The Player's avatar is the same on all their tiles. A tile read as a Player pair stays sure only when another
  * Player pair of the scan shows the same portrait.
  */
-export function checkAvatar(readings, limit = LIMITS.trainer) {
+export function checkAvatar(readings, reference, limit = LIMITS.trainer) {
   const players = readings.filter((r) => r.pair.player && r.portrait);
+  const inside = new Map(players.map((r) => [r, reference.avatarSamples.flatMap((i) => [r.portrait[i * 3], r.portrait[i * 3 + 1], r.portrait[i * 3 + 2]])]));
   for (const r of players) {
-    r.avatarGap = Math.min(255, ...players.filter((o) => o.pair.key !== r.pair.key).map((o) => portraitGap(r.portrait, o.portrait)));
+    r.avatarGap = Math.min(255, ...players.filter((o) => o.pair.key !== r.pair.key).map((o) => portraitGap(inside.get(r), inside.get(o))));
     if (r.avatarGap > limit && r.sure) { r.sure = false; r.reasons = [...r.reasons, 'unknown trainer']; }
   }
   return readings;
@@ -619,7 +636,7 @@ export function twinsOf(pairs) {
  * Returns one entry per place, sure or doubtful, with the reasons.
  */
 export function gather(readings, reference) {
-  checkAvatar(readings);
+  checkAvatar(readings, reference);
   const places = new Map();
   readings.forEach((r, i) => { const id = r.place ?? `?${i}`; places.set(id, [...(places.get(id) ?? []), r]); });
   const entries = [...places].map(([place, list]) => {

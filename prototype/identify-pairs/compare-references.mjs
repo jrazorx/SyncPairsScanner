@@ -5,7 +5,7 @@
 // Each picture plays the tile in turn, over the backgrounds the game uses, and is compared with all the others.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AREAS, correlate, loadReference, visibleCells } from './recognise.js';
+import { AREAS, LIMITS, correlate, loadReference, visibleCells } from './recognise.js';
 import { isMainThread, referenceFile, runPool, serveJobs } from './lib-node.mjs';
 import { OUT } from './paths.mjs';
 
@@ -27,14 +27,14 @@ serveJobs(import.meta.url, ({ name, from, to }, file) => {
   if (!reference) { reference = loadReference(file); raw = blocks(file); }
   const size = visibleCells(AREAS[name]).length, set = reference[name], out = [];
   for (let i = from; i < to; i++) {
-    const best = new Float32Array(set.count).fill(-1);
+    const best = new Float32Array(set.count).fill(-1), least = new Float32Array(set.count).fill(255), gaps = new Float32Array(set.count);
     for (const colour of name === 'trainer' ? BACKGROUNDS : [BACKGROUNDS[1], [120, 120, 120]]) {
       const tile = new Float32Array(size * 3);
       for (let k = 0; k < size; k++) for (let c = 0; c < 3; c++) tile[k * 3 + c] = raw[`${name}Opaque`][i * size + k] ? raw[name][(i * size + k) * 3 + c] : colour[c];
-      const scores = correlate(tile, set);
-      for (let j = 0; j < set.count; j++) best[j] = Math.max(best[j], scores[j]);
+      const scores = correlate(tile, set, undefined, gaps);
+      for (let j = 0; j < set.count; j++) { best[j] = Math.max(best[j], scores[j]); least[j] = Math.min(least[j], gaps[j]); }
     }
-    out.push(best);
+    out.push({ best, least });
   }
   return out;
 });
@@ -47,7 +47,9 @@ if (isMainThread) {
     for (let from = 0; from < n; from += 40) jobs.push({ name, from, to: Math.min(n, from + 40) });
     return (await runPool(new URL(import.meta.url), jobs, { data: file })).flat();
   };
-  const T = await table('trainer'), C = await table('circle'), P5 = await table('pentagon');
+  const all = Object.fromEntries(await Promise.all(['trainer', 'circle', 'pentagon'].map(async (name) => [name, await table(name)])));
+  const [T, C, P5] = ['trainer', 'circle', 'pentagon'].map((name) => all[name].map((r) => r.best));
+  const [gapT, gapC, gap5] = ['trainer', 'circle', 'pentagon'].map((name) => all[name].map((r) => r.least));
   const P = (i, j) => {
     const a = ref.pentagonOf.get(i), b = ref.pentagonOf.get(j);
     return Math.max(C[i][j], a !== undefined && b !== undefined ? P5[a][b] : -1);
@@ -55,6 +57,33 @@ if (isMainThread) {
 
   const small = (name) => { const s = ref[name]; return [...s.used].filter((n) => n < s.size * 0.6).length; };
   console.log(`pictures with little to compare (under 60% opaque): trainer ${small('trainer')}, circle ${small('circle')}`);
+
+  // The whole list with the limits of recognise.js: which pairs would fit the tile of another one?
+  const near = (a, b) => {
+    let t = a.looks.length && b.looks.length ? 255 : a.looks.length === b.looks.length ? 0 : 255, p = 255;
+    for (const x of a.looks) for (const y of b.looks) t = Math.min(t, gapT[x][y]);
+    for (const x of a.pokemon) for (const y of b.pokemon) {
+      p = Math.min(p, gapC[x][y]);
+      const i = ref.pentagonOf.get(x), j = ref.pentagonOf.get(y);
+      if (i !== undefined && j !== undefined) p = Math.min(p, gap5[i][j]);
+    }
+    return { t, p };
+  };
+  const couples = [];
+  for (const [i, a] of ref.pairs.entries()) for (const b of ref.pairs.slice(i + 1)) {
+    const x = near(a, b), y = near(b, a), t = Math.min(x.t, y.t), p = Math.min(x.p, y.p);
+    if (t <= LIMITS.trainer && p <= LIMITS.pokemon) couples.push({ a, b, t, p, role: a.role === b.role, type: a.type === b.type });
+  }
+  const selfless = ref.pairs.filter((a) => { const s = near(a, a); return s.t > LIMITS.trainer || s.p > LIMITS.pokemon; });
+  console.log(`\nWith the limits in use, over the ${ref.pairs.length} pairs of the list:`);
+  console.log(`  pairs that cannot even fit their own pictures: ${selfless.length} ${selfless.map((p) => p.name).join(', ')}`);
+  console.log(`  couples that fit each other's tile by trainer and Pokemon: ${couples.length}, of which with the same role: ${couples.filter((c) => c.role).length}, and the same type: ${couples.filter((c) => c.role && c.type).length}`);
+  for (const c of couples) console.log(`    trainer ${c.t.toFixed(1)}  Pokemon ${c.p.toFixed(1)}  ${c.a.name} / ${c.b.name}  (${c.role ? 'SAME role' : 'other role'}, ${c.type ? 'same type' : 'other type'})`);
+  const tight = [];
+  for (const [i, a] of ref.pairs.entries()) for (const b of ref.pairs.slice(i + 1)) if (a.role === b.role && a.type === b.type) { const x = near(a, b), y = near(b, a); tight.push({ a, b, t: Math.min(x.t, y.t), p: Math.min(x.p, y.p) }); }
+  tight.sort((x, y) => Math.max(x.t / LIMITS.trainer, x.p / LIMITS.pokemon) - Math.max(y.t / LIMITS.trainer, y.p / LIMITS.pokemon));
+  console.log('  closest couples of the same role and type (1 = at the limit):');
+  for (const c of tight.slice(0, 6)) console.log(`    ${Math.max(c.t / LIMITS.trainer, c.p / LIMITS.pokemon).toFixed(2)}  trainer ${c.t.toFixed(1)}  Pokemon ${c.p.toFixed(1)}  ${c.a.name} / ${c.b.name}`);
 
   const rivals = [];
   for (const a of ref.pairs) for (const b of ref.pairs) {

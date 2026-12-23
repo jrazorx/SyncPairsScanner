@@ -1,6 +1,6 @@
 // PROTOTYPE, throwaway. Finds where the game draws the trainer and the Pokemon inside a tile.
 //
-//   node explore-geometry.mjs
+//   node measure-geometry.mjs
 //
 // For tiles whose pair is known, slides and resizes the right reference image until it matches best.
 // Only the setup pairs are used.
@@ -71,7 +71,7 @@ serveJobs(import.meta.url, ({ tile }) => {
   looks.sort((a, b) => b.score - a.score);
   const stages = pair.pokemon.map((p) => ({ file: p.file, ...fit(shot, tile, loadPokemon(p.file), { side: 0.32 * CELL, dx: 81, dy: 81 }, inCircle) }));
   stages.sort((a, b) => b.score - a.score);
-  return { tile, trainer: looks[0], pokemon: stages[0], tera: pair.tags.length > 0 };
+  return { tile, trainer: looks[0], pokemon: stages[0], tera: pair.tera };
 });
 
 if (isMainThread) {
