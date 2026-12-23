@@ -1,5 +1,5 @@
 // PROTOTYPE, throwaway. One background thread of the page: a screenshot in, its tiles out.
-import { CELL, alignGrid, decide, findTiles, loadReference, readScrollBar, scoreTile } from './recognise.js';
+import { CELL, alignGrid, findTiles, loadReference, readScrollBar, readTile } from './recognise.js';
 
 const THUMB = 76;
 let reference;
@@ -31,9 +31,8 @@ async function read(file) {
   const grid = alignGrid(shot, found, reference), scale = grid.pitch / CELL;
   lap();
   const tiles = grid.tiles.map(({ row, col, x, y }) => {
-    const scores = scoreTile(shot, x, y, scale, reference);
-    const { pair, sure, reasons, best, fits, closestTrainer } = decide(scores, reference);
-    return { row, col, x, y, pair, sure, reasons, best, fits, closestTrainer, portrait: scores.trainer.sample };
+    const { pair, sure, reasons, best, fits, closestTrainer, portrait } = readTile(shot, x, y, scale, reference);
+    return { row, col, x, y, pair, sure, reasons, best, fits, closestTrainer, portrait };
   });
   lap();
   // What the scanner would keep of a screenshot: its readings, and one small picture of its tiles.

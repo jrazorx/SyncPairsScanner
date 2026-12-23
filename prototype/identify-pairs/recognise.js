@@ -113,11 +113,24 @@ export function sampleReference(picture, area) {
   return { rgb: keep(rgb, cells), opaque: Uint8Array.from(cells, (cell) => (alpha[cell] >= 0.98 ? 1 : 0)) };
 }
 
-/** Samples an area of the tile whose cell starts at (x, y). */
+/** Samples an area of the tile whose cell starts at (x, y): only the cells that are compared. A screenshot is opaque. */
 export function sampleTile(picture, x, y, scale, area) {
-  const grid = new Float32Array(area.cols * area.rows * 3);
-  sampleGrid(picture, x + area.x * scale, y + area.y * scale, area.width * scale, area.height * scale, area.cols, area.rows, grid);
-  return keep(grid, visibleCells(area));
+  const cells = visibleCells(area), out = new Float32Array(cells.length * 3), { width: W, height: H, data } = picture;
+  const left = x + area.x * scale, top = y + area.y * scale, stepX = (area.width * scale) / area.cols, stepY = (area.height * scale) / area.rows;
+  for (let i = 0; i < cells.length; i++) {
+    const col = cells[i] % area.cols, row = (cells[i] - col) / area.cols;
+    const x0 = left + col * stepX, x1 = x0 + stepX, y0 = top + row * stepY, y1 = y0 + stepY;
+    let red = 0, green = 0, blue = 0, total = 0;
+    for (let py = Math.max(0, Math.floor(y0)), end = Math.min(H, Math.ceil(y1)); py < end; py++) {
+      const wy = Math.min(py + 1, y1) - Math.max(py, y0);
+      for (let px = Math.max(0, Math.floor(x0)), last = Math.min(W, Math.ceil(x1)), s = (py * W + px) * 4; px < last; px++, s += 4) {
+        const w = wy * (Math.min(px + 1, x1) - Math.max(px, x0));
+        red += w * data[s]; green += w * data[s + 1]; blue += w * data[s + 2]; total += w;
+      }
+    }
+    if (total) { out[i * 3] = red / total; out[i * 3 + 1] = green / total; out[i * 3 + 2] = blue / total; }
+  }
+  return out;
 }
 
 /** The usual colour of the ring: the median of points spread over the part that no band covers. */
@@ -170,8 +183,9 @@ export function prepare(count, size, rgb, opaque) {
  * `gaps`, when given, receives what is left once brightness and contrast are matched: the usual difference per
  * sample, in levels from 0 to 255 at the brightness of the reference.
  * The smallest references, with too few opaque samples to prove anything, get -1.
+ * `only` lists the references to compare. The others get -1 too.
  */
-export function correlate(tile, set, scores = new Float32Array(set.count), gaps) {
+export function correlate(tile, set, scores = new Float32Array(set.count), gaps, only) {
   const { count, size, weights, masks, used, energy } = set;
   const sums = new Float32Array(size), squares = new Float32Array(size);
   for (let i = 0; i < size; i++) {
@@ -179,7 +193,9 @@ export function correlate(tile, set, scores = new Float32Array(set.count), gaps)
     sums[i] = r + g + b;
     squares[i] = r * r + g * g + b * b;
   }
-  for (let index = 0, at = 0; index < count; index++, at += size) {
+  if (only) { scores.fill(-1); if (gaps) gaps.fill(255); }
+  for (let k = 0, end = only ? only.length : count; k < end; k++) {
+    const index = only ? only[k] : k, at = index * size;
     const n = used[index] * 3;
     if (n < size * 0.6) { scores[index] = -1; if (gaps) gaps[index] = 255; continue; }
     let dot = 0, sum = 0, square = 0;
@@ -443,6 +459,26 @@ function alwaysOpaque({ count, size, masks }, share = 0.95) {
 
 const argMax = (list) => { let best = 0; for (let i = 1; i < list.length; i++) if (list[i] > list[best]) best = i; return best; };
 
+/** The same references with one sample in four, for a first quick pass. */
+function coarse({ count, size, weights, masks, used, energy }) {
+  const n = Math.ceil(size / 4), rgb = new Float32Array(count * n * 3), opaque = new Uint8Array(count * n);
+  for (let index = 0; index < count; index++) for (let k = 0; k < n; k++) {
+    const from = index * size + k * 4, to = index * n + k;
+    opaque[to] = masks[from];
+    for (let c = 0; c < 3; c++) rgb[to * 3 + c] = weights[from * 3 + c] * energy[index];
+  }
+  return prepare(count, n, rgb, opaque);
+}
+
+/** The closest reference, in two passes: all of them on one sample in four, then the best 40 on every sample. */
+function closest(tile, set) {
+  set.coarse ??= coarse(set);
+  const few = new Float32Array(set.coarse.size * 3);
+  for (let k = 0; k < set.coarse.size; k++) for (let c = 0; c < 3; c++) few[k * 3 + c] = tile[k * 12 + c];
+  const rough = correlate(few, set.coarse), best = Array.from(rough, (_, i) => i).sort((a, b) => rough[b] - rough[a]).slice(0, 40);
+  return argMax(correlate(tile, set, undefined, undefined, best));
+}
+
 /** Score of one reference only, at a given place. */
 function scoreAt(picture, x, y, scale, area, set, index) {
   const one = { count: 1, size: set.size, weights: set.weights.subarray(index * set.size * 3, (index + 1) * set.size * 3), masks: set.masks.subarray(index * set.size, (index + 1) * set.size), used: set.used.subarray(index, index + 1), energy: set.energy.subarray(index, index + 1) };
@@ -458,7 +494,7 @@ export function alignGrid(picture, grid, reference, wanted = 8) {
   const anchors = [];
   const candidates = [...grid.tiles].sort((a, b) => b.upper + b.lower - a.upper - a.lower).slice(0, wanted);
   for (const tile of candidates) {
-    const index = argMax(correlate(sampleTile(picture, tile.x, tile.y, scale, area), set));
+    const index = closest(sampleTile(picture, tile.x, tile.y, scale, area), set);
     let { x, y } = tile, score = scoreAt(picture, x, y, scale, area, set, index);
     for (let step = 2 * scale; step > 0.1 * scale; step /= 2)
       for (let again = true, turns = 0; again && turns < 6; turns++) {
@@ -556,7 +592,7 @@ export function decide(scores, reference) {
     near.push(r);
   }
   near.sort((a, b) => a.distance - b.distance);
-  const best = near[0];
+  const best = fits.length === 1 ? fits[0] : near[0];
   const reasons = [];
   if (!fits.length) {
     if (best.t !== null && best.t > LIMITS.trainer) reasons.push('trainer');
@@ -565,7 +601,36 @@ export function decide(scores, reference) {
     if (!best.roleFits) reasons.push('role');
     if (!best.typeFits) reasons.push('type');
   } else if (fits.length > 1) reasons.push('several pairs fit');
-  return { pair: best.pair, sure: fits.length === 1, reasons, best, second: near[1], fits: fits.map((f) => f.pair.key), roleSeen, closestTrainer };
+  return { pair: best.pair, sure: fits.length === 1, reasons, best, second: near.find((r) => r !== best), fits: fits.map((f) => f.pair.key), roleSeen, closestTrainer };
+}
+
+/**
+ * Reads one tile without comparing it with the whole list. The role icon and the ring leave a few pairs, then the
+ * Pokemon leaves one or two, and only their trainers are compared. When exactly one pair fits, the full comparison
+ * would give the same one. Otherwise it is done, to find the closest pair and say why the reading is doubtful.
+ */
+export function readTile(picture, x, y, scale, reference) {
+  const at = (area, set, only) => {
+    const gaps = new Float32Array(set.count), sample = sampleTile(picture, x, y, scale, area);
+    return { scores: correlate(sample, set, undefined, gaps, only), gaps, sample };
+  };
+  const { pentagonOf } = reference, role = at(AREAS.role, reference.role), ring = ringColour(picture, x, y, scale);
+  const roleIndex = argMax(role.scores), roleSeen = role.scores[roleIndex] >= LIMITS.role ? reference.roles[roleIndex] : null;
+  const typeFits = (type) => Math.hypot(...reference.types[type].map((v, c) => v - ring[c])) <= LIMITS.ring;
+  const possible = reference.pairs.filter((p) => p.role === roleSeen && (typeFits(p.type) || p.pokemon.some((i) => pentagonOf.has(i))));
+  const pictures = possible.flatMap((p) => p.pokemon);
+  const circle = at(AREAS.circle, reference.circle, pictures);
+  const pentagon = at(AREAS.pentagon, reference.pentagon, pictures.filter((i) => pentagonOf.has(i)).map((i) => pentagonOf.get(i)));
+  const pairs = possible.filter((p) => p.pokemon.some((i) => circle.gaps[i] <= LIMITS.pokemon || pentagon.gaps[pentagonOf.get(i)] <= LIMITS.pokemon));
+  if (pairs.length) {
+    // The Player's avatar is in no picture: the whole list must tell that no trainer fits.
+    const looks = pairs.every((p) => p.looks.length) ? pairs.flatMap((p) => p.looks) : undefined;
+    const trainer = at(AREAS.trainer, reference.trainer, looks);
+    const read = decide({ trainer, circle, pentagon, role, ring }, { ...reference, pairs });
+    if (read.sure) return { ...read, portrait: trainer.sample, compared: possible.length };
+  }
+  const scores = scoreTile(picture, x, y, scale, reference);
+  return { ...decide(scores, reference), portrait: scores.trainer.sample, compared: reference.pairs.length };
 }
 
 // ---------------------------------------------------------------- Checking the tiles of a scan against each other
