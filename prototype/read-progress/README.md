@@ -13,7 +13,7 @@ node build-marks.mjs    the known digits, stars and marks, into private/
 node serve.mjs          the page, on http://localhost:5171 and on this computer only
 ```
 
-Add `?auto` to the address to read the EX Role and Sync Grid screenshots of `private/` at once, `&tab=sync-grid` for one tab only, and `&workers=1` to set the number of Workers. The page also opens any screenshots with a file picker.
+Add `?auto` to the address to read the EX Role and Sync Grid screenshots of `private/` at once, `&tab=sync-grid` for one tab only, `&workers=1` to set the number of Workers, and `&memory` to measure the memory too, in Chrome. The page also opens any screenshots with a file picker.
 
 ## How each value is read
 
@@ -67,7 +67,7 @@ The digits of the band are the only thin margin, because they are 11 pixels high
 
 Same tiles, same pairs. The room is the distance of the closest wrong mark divided by the distance of the furthest right one. Above 1, one limit can flag every mistake and nothing else.
 
-| Way | Digit of the level: wrong, room | Digits of the band: wrong, room | Time for a level, for a band |
+| Way | Digit of the move level: wrong, room | Digits of the band: wrong, room | Time for a move level, for a band |
 |---|---|---|---|
 | **Kept:** average digits, slid, brightness and contrast matched | 0, ×2.25 | 0, ×1.15 | 0.12 ms, 0.37 ms |
 | The same without sliding them | 0, ×1.51 | 1.2%, ×0.50 | 0.01 ms, 0.04 ms |
@@ -77,22 +77,25 @@ Same tiles, same pairs. The room is the distance of the closest wrong mark divid
 | SyncPairsTracker's pictures instead of averages | 0, ×1.62 | none was found | 0.14 ms |
 | Text recognition: Tesseract 5, installed on the PC | 64% wrong or not read | 3.4% wrong or not read | 6 ms, 9 ms |
 
+Every way slides its digits in the same simple manner here. The prototype itself starts from the place of the move level's digit, takes smaller steps, and stops as soon as the digits fit. This gives the digits of the band a room of ×1.26, in half the time.
+
 For the stars, one colour at the centre of the star works just as well, with twice the room. The whole picture was kept because it also notices when something covers the star. Not tried: a small neural network, since no mistake is left to correct, and Tesseract in the browser, which is the same engine and adds several MB to download.
 
 ### When something is not perfect (`robustness.mjs`)
 
 | Check | Result |
 |---|---|
+| Dimmed tiles of the EX Role tab, real ones | 0 wrong, 0 doubtful. The game only darkens the trainer and the Pokémon, not the marks |
 | JPEG, down to 145 KB a screenshot | 0 wrong, 1.7% of the caps doubtful, nothing else |
 | JPEG at 90 KB | One cap wrong, and flagged. 69% of the caps doubtful, nothing else |
 | Resized from 540 to 1080 px wide | 0 wrong, 0.9% of the caps doubtful at 540 px |
 | 480 px wide | 0 wrong, 3.4% of the caps doubtful, and the number in the header is not read any more |
 | Frames of the three screen recordings, 1080 px wide, where the marks shine | 0 wrong in about 2,000 tiles, 1.2% of the caps doubtful |
 | Each known mark removed in turn, as if the game had a new one | Always flagged, by the reading itself or, for the EX star, by the pair list |
-| SyncPairsTracker's pictures of the ten level marks, pasted on real tiles | 0 wrong, 0 doubtful. Before the limits were frozen, one of them had raised the limit of the level's digit from 30 to 42 |
+| SyncPairsTracker's pictures of the ten level marks, pasted on real tiles | 0 wrong, 0 doubtful. Before the limits were frozen, one of them had raised the limit of the move level's digit from 30 to 42 |
 | Rows cut at the top or at the bottom of the screen, black bars on the sides | Everything around the tiles is still found |
 | Header or tabs cut off | Said to be missing, never guessed |
-| Chrome 156 and Firefox 152 against Node | Every tile read in the same way |
+| Chrome 156 on the PC, Chrome 159 on a phone and Firefox 152, against Node | Every tile of the EX Role and Sync Grid tabs read in the same way |
 
 ### What the cross-checks would catch (`checks.mjs`)
 
@@ -105,14 +108,16 @@ No mistake happened, so mistakes were made up: every value of every pair replace
 | EX Role | 73% |
 | Energy cap | 33%, and 52% when a 6, an 8 and a 0 are taken for one another |
 
-They never objected to a right reading. The same pair on the two tabs catches any mistake on the stars and on the level. But the Sync Grid tab is optional, and nothing shows the EX Role or the cap twice, except the few rows that two screenshots share. So for these two, the reading itself has to be right.
+They never objected to a right reading. The same pair on the two tabs catches any mistake on the stars and on the move level. But the Sync Grid tab is optional, and nothing shows the EX Role or the cap twice, except the few rows that two screenshots share. So for these two, the reading itself has to be right.
 
 ### Cost
 
-| | |
-|---|---|
-| Time added to a screenshot, on a desktop PC | 6 ms on the EX Role tab, 16 ms on the Sync Grid tab. That is 7 to 16% of the whole |
-| To download | 11 KB: 7 KB of marks, and 4 KB for what the list says of each pair |
+| | Mid-range Android phone from 2019 (8 cores, 4 GB) | Desktop PC |
+|---|---|---|
+| Reading the progress, for one screenshot | 39 ms on the EX Role tab, 59 ms on the Sync Grid tab: 9 to 13% of the whole | 6 ms and 9 ms: 7 to 10% of the whole |
+| One Sync Grid tab of 23 screenshots, pairs and progress | 11 s with 1 Worker, 3.8 s with 4 | 2.3 s with 1 Worker, 0.7 s with 4 |
+| Memory of the page and its Workers | 19 MB with 1 Worker, 43 MB with 4 | not measured |
+| To download, on top of the reference images | 11 KB: 7 KB of marks, and 4 KB for what the list says of each pair | the same |
 
 The marks are 5 digits of 18 × 14 grey points, 10 of 12 × 13, the digits of the header of 12 × 20, a star of 7 × 7 colours and an EX star of 13 × 7, lit and unlit. All are averages of the owner's screenshots, so they stay in `private/` until [What may the scanner publish of the game's pictures?](https://github.com/jrazorx/SyncPairsScanner/issues/15) is settled.
 
@@ -121,7 +126,7 @@ The marks are 5 digits of 18 × 14 grey points, 10 of 12 × 13, the digits of th
 - **Six of the ten digits of the header.** They appear on no screenshot yet. An unknown digit was always flagged, and never taken for another one.
 - Screenshots from another phone or in another language: see [Prove recognition on a second device and a second language](https://github.com/jrazorx/SyncPairsScanner/issues/11).
 - The filter button was only seen green once.
-- The time on a phone, and anything on an iPhone.
+- Anything on an iPhone.
 
 ## Files
 

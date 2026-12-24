@@ -97,11 +97,11 @@ function sideOf(sample, { values: a, used }, { values: b, mask }) {
 /**
  * Reads marks that move together, such as the digits of one number. `places` gives the corner of each one, and `known`
  * the marks it may be. The game draws its texts on whole pixels, so they can be a fraction of a pixel away from their
- * usual place: all of them are slid together, one direction at a time, until they fit best, or well `enough`. `from` is
- * where to start.
+ * usual place: all of them are slid together, one direction at a time, until they fit best, or well `enough`. When one of
+ * them is further than `atMost`, sliding cannot help. `from` is where to start.
  * Returns the slide and, for each place, the closest known mark, how far it is, and on which side of the others.
  */
-export function readMarks(picture, places, scale, area, known, { from = { dx: 0, dy: 0 }, steps = area.still ? [] : [0.4, 0.2], enough = 0 } = {}) {
+export function readMarks(picture, places, scale, area, known, { from = { dx: 0, dy: 0 }, steps = area.still ? [] : [0.4, 0.2], enough = 0, atMost = Infinity } = {}) {
   const tryAt = (dx, dy) => {
     const samples = places.map(({ x, y }) => sampleMark(picture, x + dx * scale, y + dy * scale, scale, area));
     const gaps = samples.map((sample) => known.map((mark) => difference(sample, mark)));
@@ -109,7 +109,8 @@ export function readMarks(picture, places, scale, area, known, { from = { dx: 0,
   };
   let best = tryAt(from.dx, from.dy);
   for (const step of steps) for (const [a, b] of [[0, step], [step, 0]]) for (const way of [1, -1]) {
-    if (best.gaps.every((list) => Math.min(...list) <= enough)) break;
+    const worst = Math.max(...best.gaps.map((list) => Math.min(...list)));
+    if (worst <= enough || worst > atMost) break;
     const next = tryAt(best.dx + a * way, best.dy + b * way);
     if (next.total < best.total) { best = next; break; }
   }
@@ -173,7 +174,7 @@ export function readShape(picture, x, y, scale, { points, hexagon, swirl }) {
 /** From 1 to 5 in the hexagon, from 6 to 10 in the swirl, as SyncPairsTracker counts. */
 export function readLevel(picture, x, y, scale, known) {
   const { level } = MARKS, reasons = [];
-  const { dx, dy, marks: [digit] } = readMarks(picture, [{ x: x + level.u * scale, y: y + level.v * scale }], scale, level, known.level);
+  const { dx, dy, marks: [digit] } = readMarks(picture, [{ x: x + level.u * scale, y: y + level.v * scale }], scale, level, known.level, { enough: 0.2 * LIMITS.level });
   const shape = readShape(picture, x + dx * scale, y + dy * scale, scale, known.shape), swirl = shape.swirl > 0.5;
   if (!clear(digit, LIMITS.level)) reasons.push('level digit not clear');
   if (Math.abs(shape.swirl - 0.5) < LIMITS.side - 0.5 || swirl !== shape.blue > LIMITS.blue) reasons.push('hexagon or swirl not clear');
@@ -199,12 +200,15 @@ export function readBand(picture, x, y, scale) {
  * `from` is the slide of the level's digit: the texts of a tile move together.
  */
 export function readEnergy(picture, x, y, scale, known, from) {
-  const read = (layout, options) => {
-    const { marks } = readMarks(picture, [...layout.used, ...layout.cap].map((u) => ({ x: x + u * scale, y: y + MARKS.digit.v * scale })), scale, MARKS.digit, known.digit, { from, ...options });
+  const read = (layout) => {
+    const places = [...layout.used, ...layout.cap].map((u) => ({ x: x + u * scale, y: y + MARKS.digit.v * scale }));
+    const { marks } = readMarks(picture, places, scale, MARKS.digit, known.digit, { from, steps: [0.2, 0.1], enough: 0.75 * LIMITS.digit, atMost: 4 * LIMITS.digit });
     return { layout, marks, worst: Math.max(...marks.map((d) => d.gap)) };
   };
-  const [first, second] = ENERGY.map((layout) => read(layout, { steps: [] }));
-  const { layout, marks } = read(first.worst <= second.worst ? first.layout : second.layout, { steps: [0.2, 0.1], enough: 0.75 * LIMITS.digit });
+  // Four digits are by far the most common. The other layout is only tried when they do not fit at all.
+  let best = read(ENERGY[0]);
+  if (best.worst > LIMITS.digit) { const other = read(ENERGY[1]); if (other.worst < best.worst) best = other; }
+  const { layout, marks } = best;
   const number = (list) => list.reduce((n, d) => n * 10 + d.value, 0), digits = marks.slice(layout.used.length);
   const used = number(marks.slice(0, layout.used.length)), cap = number(digits), reasons = [];
   if (!digits.every((d) => clear(d, LIMITS.digit))) reasons.push('energy cap not clear');

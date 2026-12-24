@@ -12,7 +12,8 @@ const [file, marks] = await Promise.all(['reference.bin', 'marks.json'].map(asyn
 const reference = loadReference(file.data), { facts } = JSON.parse(marks.data);
 const local = await fetch('captures.json').then((r) => (r.ok ? r.json() : null)).catch(() => null); // only on the owner's PC
 
-// ?auto reads the screenshots of private/ at once, ?tab=sync-grid only those of one tab, ?workers=2 sets the number of Workers.
+// ?auto reads the screenshots of private/ at once, ?tab=sync-grid only those of one tab, ?workers=2 sets the number of
+// Workers, ?memory measures the memory too.
 const asked = new URLSearchParams(location.search), cores = navigator.hardwareConcurrency ?? 2;
 $('workers').value = asked.get('workers') ?? Math.max(1, Math.min(4, cores - 1));
 $('facts').textContent = `${reference.pairs.length} pairs in the list. To download: ${(file.size / 1e6).toFixed(2)} MB for the pairs, ${(marks.size / 1e3).toFixed(0)} KB for the stars, levels and digits.`;
@@ -47,6 +48,8 @@ async function run(shots, right) {
   })));
   const from = performance.now(), { lines, counts } = gatherScan(results, reference, facts), gathered = performance.now() - from;
   const wall = performance.now() - start - loading / count;
+  // Everything the page and its Workers hold. Chrome only, and it can take 20 seconds.
+  const memory = asked.has('memory') && performance.measureUserAgentSpecificMemory ? await performance.measureUserAgentSpecificMemory().then((m) => m.bytes, () => null) : null;
   for (const worker of team) worker.terminate();
   awake?.release();
 
@@ -57,7 +60,7 @@ async function run(shots, right) {
   }
   const parts = Object.keys(results.find((r) => r.tiles.length)?.ms ?? {}), times = Object.fromEntries(parts.map((k) => [k, median(results.map((r) => r.ms[k] ?? 0))]));
   const report = {
-    browser: navigator.userAgent, cores, workers: count, screenshots: shots.length, size: results[0] && `${results[0].width}x${results[0].height}`, wall, gathered, times, counts,
+    browser: navigator.userAgent, cores, workers: count, screenshots: shots.length, tabs: [...new Set(shots.map((s) => s.tab))].join(' '), loading: loading / shots.length, memory, size: results[0] && `${results[0].width}x${results[0].height}`, wall, gathered, times, counts,
     pairs: lines.length, wrong: right ? lines.filter((l) => l.wrong.length).length : null, silent: right ? lines.filter((l) => l.wrong.length && !l.doubts.length).length : null, doubtful: lines.filter((l) => l.doubts.length).length,
     errors: results.filter((r) => r.error).map((r) => r.error),
   };
