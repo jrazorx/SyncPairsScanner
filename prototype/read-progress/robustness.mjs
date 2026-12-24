@@ -1,10 +1,11 @@
 // PROTOTYPE, throwaway. What happens when something is not perfect.
 //
-//   node robustness.mjs images | recordings | marks | screens  [--final]
+//   node robustness.mjs images | recordings | marks | screens | levels  [--final]
 //
 // images   the screenshots compressed as JPEG, or resized, as a messaging app or another phone would
 // recordings  frames of the three screen recordings, where the marks shine and the list moves
 // marks    one known mark is removed at a time: every tile that shows it must become doubtful
+// levels   SyncPairsTracker's pictures of the ten level marks, pasted on real tiles: every level is covered
 // screens  the top or the bottom of the screen cut, or a wider screen: the header, the tabs and the filter
 //
 // Like evaluate.mjs, it works on the setup pairs, and on the other ones with --final.
@@ -12,9 +13,10 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { CAPTURES } from '../identify-pairs/paths.mjs';
-import { CELL, alignGrid, findTiles, loadReference } from '../identify-pairs/recognise.js';
+import { decodePng } from '../identify-pairs/png.mjs';
+import { CELL, alignGrid, findTiles, loadReference, sampleGrid } from '../identify-pairs/recognise.js';
 import { TOTAL, expected, isMainThread, isSetupPair, loadScreenshot, marksText, quantile, referenceFile, runPool, screenshots, serveJobs, tabOf, truth, truthOf } from './lib-node.mjs';
-import { contradictions, loadMarks, readProgress } from './progress.js';
+import { contradictions, loadMarks, readLevel, readProgress } from './progress.js';
 import { readScreenshot } from './scan.js';
 import { readScreen } from './screen.js';
 
@@ -47,6 +49,20 @@ function frameAt(file, second) {
   return r.stdout.length ? { width: 1080, height: r.stdout.length / 4 / 1080, data: new Uint8ClampedArray(r.stdout.buffer, r.stdout.byteOffset, r.stdout.length) } : null;
 }
 
+const TRACKER = 'https://raw.githubusercontent.com/pomasters/SyncPairsTracker/5a58e93ddaca6dddf4fb71127691c8ea409b2085/images/';
+/** Where SyncPairsTracker's own pictures of the level marks fall on a tile: found on the setup pairs. */
+export const PUBLIC = [{ end: '', side: 41.1, dx: 0.7, dy: 93.7, plus: 0 }, { end: '_2', side: 39.75, dx: 1.4, dy: 94.1, plus: 5 }];
+export const publicMarks = () => Promise.all(PUBLIC.flatMap((place) => [1, 2, 3, 4, 5].map(async (n) => ({ ...place, value: n + place.plus, picture: decodePng(Buffer.from(await (await fetch(`${TRACKER}${n}${place.end}.png`)).arrayBuffer())) }))));
+
+/** A copy of the screenshot with the mark drawn over the one of the tile at (x, y). */
+function paste(shot, x, y, scale, { picture, side, dx, dy }) {
+  const data = new Uint8ClampedArray(shot.data), left = Math.floor(x + dx * scale), top = Math.floor(y + dy * scale), size = Math.ceil(side * scale) + 1, k = picture.width / (side * scale);
+  const rgb = new Float32Array(size * size * 3), alpha = new Float32Array(size * size);
+  sampleGrid(picture, (left - x - dx * scale) * k, (top - y - dy * scale) * k, size * k, size * k, size, size, rgb, alpha);
+  for (let i = 0; i < size * size; i++) for (let c = 0; c < 3; c++) { const at = ((top + Math.floor(i / size)) * shot.width + left + (i % size)) * 4 + c; data[at] = rgb[i * 3 + c] * alpha[i] + data[at] * (1 - alpha[i]); }
+  return { width: shot.width, height: shot.height, data };
+}
+
 let reference, known;
 serveJobs(import.meta.url, (job, { file, marks }) => {
   reference ??= loadReference(file);
@@ -65,6 +81,10 @@ serveJobs(import.meta.url, (job, { file, marks }) => {
     return { ...job, screen: readScreen(picture, alignGrid(picture, found, reference), known) };
   }
   const grid = alignGrid(shot, findTiles(shot, reference.layout), reference), scale = grid.pitch / CELL, tab = tabOf.get(job.screenshot), tiles = [];
+  if (job.what === 'levels') {
+    for (const mark of job.marks) for (const { x, y } of grid.tiles.slice(8, 11)) tiles.push({ x, y, shows: mark.value, level: readLevel(paste(shot, x, y, scale, mark), x, y, scale, known) });
+    return { ...job, marks: null, pitch: grid.pitch, tiles };
+  }
   for (const [set, value] of job.removed) {
     const without = { ...known, [set]: known[set].filter((m) => m.value !== value) };
     for (const { x, y } of grid.tiles) tiles.push({ x, y, removed: [set, value], progress: readProgress(shot, x, y, scale, without, tab) });
@@ -75,7 +95,7 @@ serveJobs(import.meta.url, (job, { file, marks }) => {
 const run = (jobs) => runPool(new URL(import.meta.url), jobs, { data: { file: referenceFile(), marks: marksText() } });
 const pct = (n, of) => `${((100 * n) / Math.max(1, of)).toFixed(1)}%`;
 
-if (isMainThread) {
+if (isMainThread && process.argv[1].endsWith('robustness.mjs')) {
   const [what] = process.argv.slice(2), final = process.argv.includes('--final');
   const mine = (shot) => shot.tiles.map((t) => ({ ...t, ...truthOf(shot.screenshot, t.x, t.y, shot.pitch), shot: shot.screenshot })).filter((t) => t.tile && isSetupPair(t.tile.pair) !== final);
   // One screenshot in three is enough here, on every tab.
@@ -121,6 +141,11 @@ if (isMainThread) {
       const wrong = list.filter((t) => t.progress[key] && t.progress[key].value !== expected(t.tile)[key]), silent = wrong.filter((t) => !t.progress[key].reasons.length && !contradictions(t.progress, facts[t.tile.pair]).some(([n]) => n === key));
       console.log(`without ${name.padEnd(12)} ${String(wrong.length).padStart(3)} wrong readings, ${silent.length} of them not flagged${silent.length ? `: ${silent.slice(0, 3).map((t) => `read ${t.progress[key].value}, shows ${expected(t.tile)[key]}`).join('; ')}` : ''}`);
     }
+  }
+
+  if (what === 'levels') {
+    const marks = await publicMarks(), tiles = (await run(some.map((screenshot) => ({ what, screenshot, marks })))).flatMap(mine);
+    for (const [shows, list] of Map.groupBy(tiles, (t) => t.shows)) console.log(`level ${String(shows).padStart(2)} on ${list.length} tiles: wrong ${list.filter((t) => t.level.value !== shows).length}, doubtful ${list.filter((t) => t.level.reasons.length).length}; the digit is at ${Math.max(...list.map((t) => t.level.details.digit.gap)).toFixed(1)} at most`);
   }
 
   if (what === 'screens') {

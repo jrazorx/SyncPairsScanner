@@ -79,7 +79,13 @@ export function countMarks(picture, number) {
   return found.places(text.length).map(({ x, y }, i) => ({ value: Number(text[i]), samples: STEPS.flatMap((dy) => STEPS.map((dx) => sampleMark(found.dark, x + dx * scale, y + dy * scale, scale, MARKS.count))) }));
 }
 
-if (isMainThread) {
+/** The header has another font. It is learned from one screenshot per number, since the same number is always drawn alike. */
+export function learnCount(list) {
+  const digits = list.flatMap(({ file, number, picture }) => countMarks(picture ?? loadFile(file), number));
+  return [...Map.groupBy(digits, (m) => m.value)].sort((a, b) => a[0] - b[0]).map(([value, some]) => ({ value, ...average(some, 999), from: some.length }));
+}
+
+if (isMainThread && process.argv[1].endsWith('build-marks.mjs')) {
   const { tracker, pairs } = JSON.parse(readFileSync(join(REFERENCE, 'pairs.json'), 'utf8'));
   const response = await fetch(tracker);
   if (!response.ok) throw new Error(`pair list: ${response.status}`);
@@ -98,9 +104,7 @@ if (isMainThread) {
     console.log(set.padEnd(6), known[set].map((m) => `${m.value}: ${m.from} marks, ${m.used.length} of ${m.values.length} samples`).join('  |  '));
   }
   known.shape = border(marks.filter((m) => m.set === 'level'));
-  // The header has another font. It is learned from one screenshot per number, since the same number is always drawn alike.
-  const digits = numbers().flatMap(({ file, number, picture }) => countMarks(picture ?? loadFile(file), number));
-  known.count = [...Map.groupBy(digits, (m) => m.value)].sort((a, b) => a[0] - b[0]).map(([value, some]) => ({ value, ...average(some, 999), from: some.length }));
+  known.count = learnCount(numbers());
   console.log('count ', known.count.map((m) => `${m.value}: ${m.from} marks`).join('  |  '));
   const { bytes, compressed } = writeMarks(known);
   console.log(`marks.json: ${(bytes / 1024).toFixed(0)} KB, ${(compressed / 1024).toFixed(0)} KB compressed`);

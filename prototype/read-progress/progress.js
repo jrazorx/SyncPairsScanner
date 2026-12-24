@@ -3,7 +3,6 @@
 //
 // It starts where `recognise.js` stops: the exact place of each tile, and the pair it shows. Lengths are the same as
 // there: pixels of the first phone, measured from the corner of the tile's cell, and `scale` converts them.
-import { CELL, sampleGrid } from '../identify-pairs/recognise.js';
 
 // ---------------------------------------------------------------- Comparing a mark with the known ones
 
@@ -21,19 +20,41 @@ export const MARKS = {
   /** The letters of the EX star. */
   ex: { u: 47, v: 23, w: 26, h: 14, every: 2, still: true },
   /** One digit of the header. Its place comes from the header itself. */
-  count: { w: 13, h: 22, white: true },
+  count: { w: 12, h: 20, white: true },
 };
 export const STAR_AT = [12.75, 27.5]; // the fourth star and the fifth one
 /** Where the digits of `65/66` start, and those of `0/60`: the text is centred. */
 export const ENERGY = [{ used: [51, 63], cap: [83.25, 95.25] }, { used: [57], cap: [77.25, 89.25] }];
 
-/** The values of a rectangle of the picture: how white each sample is, or its three colours. */
-export function sampleMark(picture, x, y, scale, { w, h, every = 1, white }) {
-  const cols = w / every, rows = h / every, rgb = new Float32Array(cols * rows * 3);
-  sampleGrid(picture, x, y, w * scale, h * scale, cols, rows, rgb);
-  if (!white) return rgb;
-  const out = new Float32Array(cols * rows);
-  for (let i = 0; i < out.length; i++) out[i] = Math.min(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]);
+/** For each cell along one side of a grid: the pixels under it, and the share of each one. */
+function shares(from, step, count, size) {
+  const most = Math.ceil(step) + 1, at = new Int32Array(count * most), share = new Float32Array(count * most);
+  for (let i = 0, n = 0; i < count; i++) {
+    const start = from + i * step, end = start + step;
+    for (let k = 0, p = Math.floor(start); k < most; k++, p++, n++) {
+      at[n] = Math.max(0, Math.min(size - 1, p));
+      share[n] = Math.max(0, Math.min(p + 1, end) - Math.max(p, start)) / step;
+    }
+  }
+  return { most, at, share };
+}
+
+/** The values of a rectangle of the picture, the average of each cell: how white it is, or its three colours. */
+export function sampleMark({ data, width, height }, x, y, scale, { w, h, every = 1, white }) {
+  const cols = w / every, rows = h / every, step = every * scale, X = shares(x, step, cols, width), Y = shares(y, step, rows, height);
+  const out = new Float32Array(cols * rows * (white ? 1 : 3));
+  for (let row = 0, n = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
+    let r = 0, g = 0, b = 0;
+    for (let j = row * Y.most; j < (row + 1) * Y.most; j++) {
+      if (!Y.share[j]) continue;
+      for (let i = col * X.most; i < (col + 1) * X.most; i++) {
+        const part = Y.share[j] * X.share[i], s = (Y.at[j] * width + X.at[i]) * 4;
+        r += part * data[s]; g += part * data[s + 1]; b += part * data[s + 2];
+      }
+    }
+    if (white) out[n++] = r < g ? (r < b ? r : b) : g < b ? g : b;
+    else { out[n++] = r; out[n++] = g; out[n++] = b; }
+  }
   return out;
 }
 
@@ -76,10 +97,11 @@ function sideOf(sample, { values: a, used }, { values: b, mask }) {
 /**
  * Reads marks that move together, such as the digits of one number. `places` gives the corner of each one, and `known`
  * the marks it may be. The game draws its texts on whole pixels, so they can be a fraction of a pixel away from their
- * usual place: all of them are slid together, one direction at a time, until they fit best. `from` is where to start.
+ * usual place: all of them are slid together, one direction at a time, until they fit best, or well `enough`. `from` is
+ * where to start.
  * Returns the slide and, for each place, the closest known mark, how far it is, and on which side of the others.
  */
-export function readMarks(picture, places, scale, area, known, { from = { dx: 0, dy: 0 }, steps = area.still ? [] : [0.4, 0.2] } = {}) {
+export function readMarks(picture, places, scale, area, known, { from = { dx: 0, dy: 0 }, steps = area.still ? [] : [0.4, 0.2], enough = 0 } = {}) {
   const tryAt = (dx, dy) => {
     const samples = places.map(({ x, y }) => sampleMark(picture, x + dx * scale, y + dy * scale, scale, area));
     const gaps = samples.map((sample) => known.map((mark) => difference(sample, mark)));
@@ -87,13 +109,15 @@ export function readMarks(picture, places, scale, area, known, { from = { dx: 0,
   };
   let best = tryAt(from.dx, from.dy);
   for (const step of steps) for (const [a, b] of [[0, step], [step, 0]]) for (const way of [1, -1]) {
+    if (best.gaps.every((list) => Math.min(...list) <= enough)) break;
     const next = tryAt(best.dx + a * way, best.dy + b * way);
     if (next.total < best.total) { best = next; break; }
   }
   const marks = best.gaps.map((gaps, k) => {
     const first = gaps.indexOf(Math.min(...gaps));
     let side = 1, rival = null;
-    known.forEach((other, j) => { if (j === first) return; const at = sideOf(best.samples[k], known[first], other); if (at < side) { side = at; rival = other.value; } });
+    // A mark more than twice as far as the closest one can only be on the other side: no need to look.
+    known.forEach((other, j) => { if (j === first || gaps[j] > 2 * gaps[first]) return; const at = sideOf(best.samples[k], known[first], other); if (at < side) { side = at; rival = other.value; } });
     return { value: known[first].value, gap: gaps[first], side, rival, gaps };
   });
   return { dx: best.dx, dy: best.dy, marks };
@@ -180,7 +204,7 @@ export function readEnergy(picture, x, y, scale, known, from) {
     return { layout, marks, worst: Math.max(...marks.map((d) => d.gap)) };
   };
   const [first, second] = ENERGY.map((layout) => read(layout, { steps: [] }));
-  const { layout, marks } = read(first.worst <= second.worst ? first.layout : second.layout, { steps: [0.2, 0.1] });
+  const { layout, marks } = read(first.worst <= second.worst ? first.layout : second.layout, { steps: [0.2, 0.1], enough: 0.75 * LIMITS.digit });
   const number = (list) => list.reduce((n, d) => n * 10 + d.value, 0), digits = marks.slice(layout.used.length);
   const used = number(marks.slice(0, layout.used.length)), cap = number(digits), reasons = [];
   if (!digits.every((d) => clear(d, LIMITS.digit))) reasons.push('energy cap not clear');

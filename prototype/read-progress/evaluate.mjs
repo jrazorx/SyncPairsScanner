@@ -2,7 +2,7 @@
 //
 //   node evaluate.mjs             the setup pairs, used to choose the limits
 //   node evaluate.mjs --final     the other pairs, measured once the limits are frozen
-import { loadReference } from '../identify-pairs/recognise.js';
+import { loadReference, rowInList } from '../identify-pairs/recognise.js';
 import { TOTAL, expected, isMainThread, isSetupPair, loadScreenshot, marksText, quantile, referenceFile, runPool, screenshots, serveJobs, tabOf, truth, truthOf } from './lib-node.mjs';
 import { LIMITS, contradictions, loadMarks } from './progress.js';
 import { gatherScan, readScreenshot } from './scan.js';
@@ -22,6 +22,13 @@ export async function readEverything(url = new URL(import.meta.url)) {
   const shots = await runPool(url, screenshots.map((screenshot) => ({ screenshot })), { data: { file: referenceFile(), marks: marksText() } });
   for (const s of shots) for (const t of s.tiles) Object.assign(t, truthOf(s.screenshot, t.x, t.y, s.pitch));
   return shots;
+}
+
+/** The lines of a scan made of the screenshots of some tabs. */
+export async function evaluated(wanted) {
+  const { facts } = JSON.parse(marksText());
+  reference = loadReference(referenceFile());
+  return { facts, ...gatherScan((await readEverything()).filter((s) => wanted(tabOf.get(s.screenshot))), reference, facts) };
 }
 
 const pct = (n, of) => `${((100 * n) / Math.max(1, of)).toFixed(1)}%`;
@@ -75,6 +82,7 @@ if (isMainThread && process.argv[1].endsWith('evaluate.mjs')) {
   ok('open tab', (s) => s.screen.tab.value === tabOf.get(s.screenshot) && !s.screen.tab.reasons.length);
   ok('no filter', (s) => s.screen.filter.value === false && !s.screen.filter.reasons.length);
   ok('number of pairs', (s) => s.screen.count.value === TOTAL && !s.screen.count.reasons.length);
+  ok('rows, from the scroll bar', (s) => s.tiles.every((t) => !t.tile || Math.round(rowInList(t.y, s.screen.scrollBar, s.pitch, TOTAL, s.screen.list)) === t.tile.row));
   const list = shots.map((s) => s.screen.list).filter(Boolean);
   if (list.length) console.log(`  scroll bar's track: top ${f(Math.min(...list.map((l) => l.trackTop)))} to ${f(Math.max(...list.map((l) => l.trackTop)))}, bottom ${f(Math.min(...list.map((l) => l.trackBottom)))} to ${f(Math.max(...list.map((l) => l.trackBottom)))}, first row ${f(Math.min(...list.map((l) => l.firstRow)))} to ${f(Math.max(...list.map((l) => l.firstRow)))}  (measured by eye: 206, 1190, 222)`);
 

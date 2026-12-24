@@ -53,16 +53,23 @@ export function gatherScan(shots, reference, facts) {
   const pairs = new Map(), counts = {};
   for (const [tab, list] of groupBy(shots.filter((s) => s.tiles.length), (s) => s.screen.tab.value)) {
     const total = countOf(list), tiles = [];
-    for (const s of list) for (const t of s.tiles) {
-      const place = total && s.screen.list && s.screen.scrollBar ? Math.round(rowInList(t.y, s.screen.scrollBar, s.pitch, total, s.screen.list)) * 4 + t.col : null;
-      tiles.push({ ...t.read, place: place ?? `?${tiles.length}`, progress: t.progress });
+    for (const s of list) {
+      const { screen: { list: ends, scrollBar } } = s, times = new Map();
+      for (const t of s.tiles) {
+        // The number of pairs and the scroll bar tell which place of the list each tile has. When one of them is not known,
+        // the same pair on two screenshots is taken for the same place, and only twice on one screenshot is a doubt.
+        const key = t.read.pair.key, again = times.get(key) ?? 0;
+        times.set(key, again + 1);
+        const place = total && ends && scrollBar ? Math.round(rowInList(t.y, scrollBar, s.pitch, total, ends)) * 4 + t.col : `${key} ${again}`;
+        tiles.push({ ...t.read, place, progress: t.progress, at: { shot: shots.indexOf(s), row: t.row, col: t.col } }); // `at`: where to find its picture
+      }
     }
     const byPlace = groupBy(tiles, (t) => t.place), entries = gather(tiles, reference);
     counts[tab] = { announced: total, seen: entries.length };
     for (const entry of entries) {
       const line = pairs.get(entry.pair.key) ?? { pair: entry.pair, reasons: [], views: [] };
       if (!entry.sure) line.reasons.push(...entry.reasons);
-      for (const t of byPlace.get(entry.place)) line.views.push({ tab, ...t.progress });
+      for (const t of byPlace.get(entry.place)) line.views.push({ tab, at: t.at, ...t.progress });
       pairs.set(entry.pair.key, line);
     }
   }

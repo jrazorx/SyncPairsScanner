@@ -18,7 +18,7 @@ const TABS = [
 ];
 const TAB_LINES = [18, 86]; // above the words of each row of buttons, from the top of the panel
 const TILES = 57; // from the left edge of the game to the first column of tiles
-const DIGIT = { pitch: 12.6, top: 6 }; // the number is centred, and its digits are evenly spaced
+const DIGIT = { pitch: 12.6, top: 6, left: -1.7 }; // the digits are evenly spaced, and their middle is a little left of the shape's
 
 const colourAt = (p, x, y) => {
   const i = Math.round(x), j = Math.round(y), s = (j * p.width + i) * 4;
@@ -97,7 +97,7 @@ function readCount(picture, top, grid, scale, known) {
 export function findCount(picture, top, grid, scale) {
   const shape = stretch(picture, (x) => [x, top + 4 * scale], grid.left, grid.left + 3 * grid.pitch, PALE);
   if (!shape || shape.length < 60 * scale) return null;
-  const dark = darkened(picture, shape, top, scale), middle = (shape.from + shape.to + 1) / 2 - dark.x;
+  const dark = darkened(picture, shape, top, scale), middle = (shape.from + shape.to + 1) / 2 - dark.x + DIGIT.left * scale;
   const left = (n, i) => middle + (i - n / 2) * DIGIT.pitch * scale;
   const places = (n) => Array.from({ length: n }, (_, i) => ({ x: left(n, i), y: DIGIT.top * scale }));
   // The number is as short as it can be, provided that nothing is written on either side of it.
@@ -118,6 +118,6 @@ function darkened(picture, shape, top, scale) {
 /** The share of a digit's place that is written on. */
 function ink(dark, x, scale) {
   let sum = 0, n = 0;
-  for (let j = Math.round(9 * scale); j < 24 * scale; j++) for (let i = Math.round(x + 2 * scale); i < x + 11 * scale; i++) { sum += i < 0 || i >= dark.width ? 0 : dark.data[(j * dark.width + i) * 4]; n++; }
+  for (let j = Math.round(9 * scale); j < 24 * scale; j++) for (let i = Math.round(x + 1.5 * scale); i < x + 10.5 * scale; i++) { sum += i < 0 || i >= dark.width ? 0 : dark.data[(j * dark.width + i) * 4]; n++; }
   return sum / n / 255;
 }

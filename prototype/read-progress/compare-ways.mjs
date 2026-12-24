@@ -9,18 +9,16 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { decodePng, encodePng } from '../identify-pairs/png.mjs';
+import { encodePng } from '../identify-pairs/png.mjs';
 import { CELL, alignGrid, findTiles, loadReference, sampleGrid } from '../identify-pairs/recognise.js';
 import { OUT, isMainThread, isSetupPair, loadScreenshot, marksText, quantile, referenceFile, runPool, screenshots, serveJobs, tabOf, truthOf } from './lib-node.mjs';
 import { ENERGY, MARKS, STAR_AT, difference, loadMarks, sampleMark } from './progress.js';
+import { publicMarks } from './robustness.mjs';
 
-const TRACKER = 'https://raw.githubusercontent.com/pomasters/SyncPairsTracker/5a58e93ddaca6dddf4fb71127691c8ea409b2085/images/';
-/** Where SyncPairsTracker's own pictures of the level marks fall on a tile: found on the setup pairs. */
-const PUBLIC = [{ end: '', side: 41.1, dx: 0.7, dy: 93.7 }, { end: '_2', side: 39.75, dx: 1.4, dy: 94.1 }];
 
 const plain = (sample, { values, used }) => { let sum = 0; for (const i of used) sum += (sample[i] - values[i]) ** 2; return Math.sqrt(sum / used.length); };
 const dots = (list) => { let low = Infinity, high = -Infinity; for (const v of list) { low = Math.min(low, v); high = Math.max(high, v); } const middle = (low + high) / 2; return Uint8Array.from(list, (v) => v > middle); };
-const blackAndWhite = (sample, mark) => { const a = dots(sample), b = (mark.dots ??= dots(mark.values)); let n = 0; for (const i of mark.used) n += a[i] !== b[i]; return (255 * n) / mark.used.length; };
+const blackAndWhite = (sample, mark) => { const a = (sample.dots ??= dots(sample)), b = (mark.dots ??= dots(mark.values)); let n = 0; for (const i of mark.used) n += a[i] !== b[i]; return (255 * n) / mark.used.length; };
 
 /** The same search as in progress.js, with another way to compare. */
 function read(picture, places, scale, area, known, measure, steps) {
@@ -94,10 +92,10 @@ if (isMainThread) {
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
   const { level, w, h } = { ...MARKS, ...MARKS.level };
-  const marks = await Promise.all(PUBLIC.flatMap((p) => [1, 2, 3, 4, 5].map(async (value) => {
-    const picture = decodePng(Buffer.from(await (await fetch(`${TRACKER}${value}${p.end}.png`)).arrayBuffer())), k = picture.width / p.side;
-    return { value, values: sampleMark(picture, (level.u - p.dx) * k, (level.v - p.dy) * k, k, level), used: Uint16Array.from({ length: w * h }, (_, i) => i) };
-  })));
+  const marks = (await publicMarks()).map(({ picture, side, dx, dy, value }) => {
+    const k = picture.width / side;
+    return { value: ((value - 1) % 5) + 1, values: sampleMark(picture, (level.u - dx) * k, (level.v - dy) * k, k, level), used: Uint16Array.from({ length: w * h }, (_, i) => i) };
+  });
   const data = { file: referenceFile(), marks: marksText(), final, folder, extra: { public: marks } }, url = new URL(import.meta.url);
   // The average colours of the digits, from the setup pairs, with the samples that change little.
   const learned = (await runPool(url, jobs('learn'), { data })).flatMap((r) => r.out);
