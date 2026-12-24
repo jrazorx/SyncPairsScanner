@@ -60,6 +60,10 @@ _Avoid_: Rejected, invalid, error
 All the screenshots a player gives for one tracker save, in any order and in one or several picks, with the readings they produce.
 _Avoid_: Session, upload, import
 
+**Complete scan**:
+A scan that accounts for every sync pair the game counts: each one has a tile whose pair is sure, or was settled by the player.
+_Avoid_: Full scan, finished scan
+
 **Tile**:
 The square that shows one sync pair on the Upgrades screen. Not one of the tiles of a sync grid, which the scanner never reads.
 _Avoid_: Icon, card, cell
@@ -77,8 +81,12 @@ What the scanner understood from one tile: which sync pair it shows, and the pro
 _Avoid_: Detection, match, result
 
 **Doubtful reading**:
-A reading the scanner is not sure of, or that another reading contradicts, and that the player is asked to check.
+A reading the scanner is not sure of, that another reading contradicts, or that shows something impossible in the game. The player is asked to check it.
 _Avoid_: Error, low confidence
+
+**Missing pair**:
+A sync pair that the game counts, but that no screenshot shows whole. The scanner knows how many there are and where in the list, not which ones.
+_Avoid_: Unseen pair (that one is known by its name), not owned
 
 ### Tracking
 
@@ -87,9 +95,17 @@ A copy of one player's SyncPairsTracker state: which sync pairs they own and how
 _Avoid_: Export, JSON, backup
 
 **Baseline**:
-The tracker save the player already had before the scan: the point regressions are measured from.
+The tracker save the player already had before the scan. Regressions are measured from it, and it gives what no screenshot shows.
 _Avoid_: Previous save, old JSON
 
+**Unseen pair**:
+A sync pair of the baseline that no screenshot shows. It may be one of the missing pairs, so only a complete scan proves that it is not in the box.
+_Avoid_: Missing pair (only the number of those is known), lost pair
+
 **Regression**:
-A sync pair whose move level, superawakening level, stars, EX Role or energy cap is lower than in the baseline.
+A sync pair whose move level, superawakening level, stars, EX Role or energy cap is lower than in the baseline, or that is in the baseline when a complete scan proves that it is not in the box.
 _Avoid_: Downgrade, loss
+
+**Follow-up list**:
+What the player still has to complete on SyncPairsTracker after the import, because the tracker save could not hold it or the scanner was not sure. It is a text that the player keeps.
+_Avoid_: To-do list, report, warnings
