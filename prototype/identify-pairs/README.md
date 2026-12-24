@@ -67,21 +67,19 @@ The last one only fails because of the dimmed tiles. Without them, it reads ever
 
 The right picture differs from the tile by 2.7 levels for the trainer and 5.0 for the Pokémon (median), 11.5 and 16.2 at most. The limits are 14 and 20.
 
-| Cost | Mid-range Android phone from 2019, 8 cores, 4 GB, **before the speed-up** | Desktop PC, before | Desktop PC, now |
-|---|---|---|---|
-| One tab, 23 screenshots, 1 Worker | 21 s | 4.3 s | 2.0 s |
-| The same with 4 Workers | 7.1 s | 1.2 s | 0.6 s |
-| The same with 2 Workers, then 6 | 11.6 s, then 6.1 s | | |
-| All 61 screenshots, 4 Workers | 17 s | 3.1 s | 1.7 s |
-| One screenshot in one Worker | 0.89 s | 0.18 s | 0.085 s |
-| - open the picture | 0.12 s | 0.021 s | 0.021 s |
-| - find the tiles | 0.16 s | 0.036 s | 0.037 s |
-| - correct the grid | 0.31 s | 0.044 s | 0.014 s |
-| - compare | 0.27 s | 0.071 s | 0.006 s |
-| - make the small pictures | 0.03 s | 0.008 s | 0.008 s |
-| Memory of the page and its Workers, given by Chrome | 17 MB with 1 Worker, 36 MB with 4 | 42 MB with 4 | 45 MB with 4 |
-| Highest memory of the page's process, Chrome's own code included | 241 MB with 1 Worker, 421 MB with 4 | | |
-| Reference file | 0.92 MB to download, 0.2 s to prepare | the same | the same |
+| Cost | Mid-range Android phone from 2019, 8 cores, 4 GB, Chrome 159 | Desktop PC |
+|---|---|---|
+| One tab, 23 screenshots, 1 Worker | 9.9 s | 2.0 s |
+| The same with 2 Workers | 5.2 s | |
+| The same with 4 Workers | 3.3 s | 0.6 s |
+| The same with 6 Workers | 3.2 s | |
+| All 61 screenshots, 4 Workers | 7.6 s | 1.7 s |
+| One screenshot in one Worker | 0.40 s: open 0.12, find 0.16, correct 0.07, compare 0.03, small pictures 0.03 | 0.085 s |
+| Memory of the page and its Workers, given by Chrome | 18 MB with 1 Worker, 41 MB with 4 | 45 MB with 4 |
+| Highest memory of the page's process, Chrome's own code included | 244 MB with 1 Worker, 434 MB with 4 | |
+| Reference file | 0.92 MB to download, 0.1 to 0.2 s to prepare | the same |
+
+Before the role and the type were read first, the phone took 21 s with 1 Worker and 7.1 s with 4. Four Workers are enough: six are no faster and take more memory.
 
 On the phone, the screenshots came through the USB cable. That time is left out: in the real tool they are already on the phone.
 
