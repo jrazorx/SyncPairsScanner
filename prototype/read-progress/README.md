@@ -15,6 +15,12 @@ node serve.mjs          the page, on http://localhost:5171 and on this computer 
 
 Add `?auto` to the address to read the EX Role and Sync Grid screenshots of `private/` at once, `&tab=sync-grid` for one tab only, `&workers=1` to set the number of Workers, and `&memory` to measure the memory too, in Chrome. The page also opens any screenshots with a file picker.
 
+### Teach it the missing digits of the header
+
+1. Put the new screenshots, each with another filter, in `private/captures/filter-on/`.
+2. In `private/prototype-read-progress/counts.json`, add one line for each: its file name, and the number of pairs that you read on it by eye.
+3. Run `node build-marks.mjs`, then `node count.mjs`. The second one reads each number with the digits learned from the other screenshots, so a digit is only proven once it appears on two of them.
+
 ## How each value is read
 
 No word is ever read, so the language of the game does not matter.
