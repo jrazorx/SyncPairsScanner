@@ -1,0 +1,137 @@
+/* PROTOTYPE. One look for the three variants, so that only their structure differs. */
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#ffffff, #0f2126); --panel: light-dark(#e8f3f0, #1a3138); --line: light-dark(#c9ddd9, #31505a);
+  --ink: light-dark(#0f2a30, #eef7f5); --soft: light-dark(#4d676d, #a9c2c4); --teal: light-dark(#0b5c6a, #8edbe0);
+  --fill: light-dark(#0b5c6a, #2a8c9b); --fill-low: light-dark(#06404b, #17606d); --star: #ffd23e; --star-ink: #3b2d00; --star-soft: light-dark(#fff3c4, #40381a);
+  --drop: light-dark(#bb2d2b, #ff9d92); --drop-soft: light-dark(#fde6e2, #4a2323); --gain: light-dark(#23723c, #8fdba6); --gain-soft: light-dark(#e0f4e5, #1d3f2a);
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+html, body { height: 100%; margin: 0 }
+body { background: var(--ground); color: var(--ink); font: 500 16px/1.5 'M PLUS Rounded 1c', ui-rounded, 'Segoe UI', Roboto, system-ui, sans-serif; overflow: hidden; -webkit-text-size-adjust: 100% }
+h1, h2, h3 { line-height: 1.15; margin: 0; font-weight: 800; text-wrap: balance }
+h1 { font-size: 27px } h2 { font-size: 22px } h3 { font-size: 18px }
+p { margin: 0 } b { font-weight: 800 } small { font-size: 13.500px; color: var(--soft); line-height: 1.35 }
+ul, ol { margin: 0; padding: 0; list-style: none }
+a { color: var(--teal); font-weight: 700 }
+button, input, select, textarea { font: inherit; color: inherit }
+button { cursor: pointer }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--star); outline-offset: 2px }
+input, select, textarea { width: 100%; min-height: 48px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--ground); color: var(--ink); font-size: 16px }
+textarea { font: 13.500px/1.4 ui-monospace, Consolas, monospace; resize: vertical }
+pre { margin: 0; padding: 14px; border-radius: 12px; background: var(--ground); border: 2px solid var(--line); font: 13.500px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto }
+progress { appearance: none; width: 100%; height: 10px; border: 0; border-radius: 9px; background: var(--line); overflow: hidden }
+progress::-webkit-progress-bar { background: var(--line) } progress::-webkit-progress-value { background: var(--star); transition: width .2s } progress::-moz-progress-bar { background: var(--star) }
+.tile { display: block; flex: none; max-width: 100% }
+.soft { color: var(--soft); font-size: 14.500px }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 18px; border: 0; border-radius: 14px; background: var(--fill); color: #fff; font-weight: 800; box-shadow: 0 3px 0 var(--fill-low); text-align: center; text-decoration: none; line-height: 1.2 }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--fill-low) } .btn:disabled { opacity: .55 }
+.btn.big { min-height: 54px; font-size: 17px; flex: 1 1 auto }
+.btn.second { background: var(--panel); color: var(--teal); box-shadow: 0 3px 0 var(--line) }
+.link { min-height: 40px; padding: 6px 0; border: 0; background: none; color: var(--teal); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-align: start }
+.link.bad { color: var(--drop) }
+p .link { min-height: 0; padding: 0 } p .link + .link { margin-inline-start: 14px }
+.chip { flex: none; min-height: 42px; padding: 0 15px; border: 0; border-radius: 99px; background: var(--panel); font-weight: 800; white-space: nowrap }
+.ask.chip, .count.ask { background: var(--star); color: var(--star-ink) } .drop.chip, .down.chip, .count.drop { background: var(--drop-soft); color: var(--drop) }
+.up.chip, .new.chip { background: var(--gain-soft); color: var(--gain) }
+.chip[aria-pressed=true] { box-shadow: inset 0 0 0 2.500px currentColor }
+.note { padding: 12px 14px; border-radius: 12px; background: var(--star-soft) } .note.drop { background: var(--drop-soft) }
+.ok { color: var(--gain); font-weight: 700 }
+.sketch { display: block; height: 100%; max-width: 100% }
+.path { color: var(--teal) }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700 } .pick select { width: auto; min-height: 44px; padding: 6px 10px }
+.legal { padding: 28px 20px 32px; font-size: 13px; line-height: 1.45; color: var(--soft); display: grid; gap: 8px }
+.pair { display: flex; flex-wrap: wrap; gap: 10px } .pair .btn { flex: 1 1 200px }
+.steps { display: grid; gap: 18px } .steps li { display: flex; gap: 14px; align-items: center } .steps .sketch { height: 128px; flex: none }
+
+/* What a tile shows, enlarged */
+.proof { display: flex; align-items: center; justify-content: center; gap: 12px } .proof .tile + .tile { border-radius: 12px; border: 3px solid var(--star); background: #fff }
+.proof figure { margin: 0; text-align: center; font-weight: 800 } .proof figure .tile { margin: 0 }
+
+/* Values of a pair, a line of a regression */
+.values { display: grid; gap: 12px } .choice > span { font-weight: 700; font-size: 14.500px } .choice > div { display: flex; gap: 6px; margin-top: 4px }
+.choice button { flex: 1; min-height: 44px; padding: 0 2px; border: 0; border-radius: 10px; background: var(--panel); font-weight: 700 } .choice button.on { background: var(--fill); color: #fff } .choice button:disabled { opacity: .38 }
+.bits { display: inline-flex; flex-wrap: wrap; gap: 0 6px; font-weight: 700 } .bits .bad { color: var(--drop); text-decoration: underline 2px } .bits .was { text-decoration: underline 2px } .bits .good { color: var(--gain) }
+.switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 13px; background: var(--panel); margin-top: 6px }
+.switch button { display: grid; justify-items: start; align-content: start; gap: 1px; min-height: 52px; padding: 6px 11px; border: 0; border-radius: 10px; background: none; text-align: start; font-weight: 700; line-height: 1.3 }
+.switch button[aria-pressed=true] { background: var(--ground); box-shadow: 0 0 0 2px var(--teal) }
+
+.finder { display: grid; gap: 6px } .finder label { font-weight: 700; font-size: 14.500px }
+.finder ul { display: grid; gap: 4px; margin-top: 4px } .finder li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 5px 8px; border: 0; border-radius: 12px; background: var(--panel); text-align: start; font-weight: 700; line-height: 1.25 }
+
+.app, .app * { scrollbar-width: thin; scrollbar-color: var(--line) transparent }
+.app { position: relative; display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--ground) }
+.bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 14px 13px; background: var(--ground); border-top: 2px solid var(--line) } .bar .btn { padding-inline: 12px }
+
+/* ---- A: one page */
+.a .flow { flex: 1; overflow-y: auto; overscroll-behavior: contain }
+.hero { background: var(--fill); color: #fff; padding: 20px 20px 24px } .hero h1 { font-size: 30px; margin: 4px 0 8px } .hero p:first-child { font-weight: 800; color: var(--star) }
+.a section { padding: 24px 18px; display: grid; gap: 12px; scroll-margin-top: 0 } .a section + section { border-top: 2px solid var(--line) } .a section > h2 { display: flex; align-items: center; gap: 10px }
+.a > .flow > .note { margin: 16px 18px 0 }
+.count { font-weight: 800 } h2 .count { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 9px; border-radius: 99px; font-size: 17px; background: var(--panel) }
+label.count { display: flex; align-items: center; gap: 10px; flex-wrap: wrap } label.count input { width: 104px; font-weight: 800; font-size: 20px }
+.a-source { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; padding: 13px 14px; border-radius: 16px; background: var(--panel) } .a-source > div { display: grid } .a-source progress, .a-source p { grid-column: 1 / -1 } .a-source p { font-size: 14.500px }
+.a-source .btn.second { background: var(--ground) } .a-source.done small { color: var(--gain); font-weight: 700 }
+.alert { display: grid; grid-template-columns: 96px 1fr; gap: 14px; padding: 16px; border-radius: 16px; background: var(--star-soft); align-items: center } .alert.plain { grid-template-columns: 1fr } .alert > div { display: grid; gap: 8px } .alert .sketch { height: 168px }
+.a-fold { border-radius: 14px; background: var(--panel); padding: 0 14px } .a-fold summary { min-height: 48px; display: flex; align-items: center; font-weight: 800; cursor: pointer; list-style: none } .a-fold summary::after { content: ''; margin-inline-start: auto; width: 9px; height: 9px; border: solid var(--teal); border-width: 0 3px 3px 0; transform: rotate(45deg) translate(-2px, -2px) } .a-fold[open] summary::after { transform: rotate(-135deg) translate(-2px, -2px) } .a-fold[open] { padding-bottom: 16px } .a-fold > :not(summary) { margin-top: 10px } .a-fold summary::-webkit-details-marker { display: none }
+.a-lines { display: grid; gap: 9px } .a-lines li { line-height: 1.4 }
+.a-checks, .a-drops { display: grid; gap: 12px } .a-check { display: grid; gap: 12px; padding: 16px; border-radius: 18px; background: var(--star-soft) } .a-check .proof { justify-content: flex-start } .a-check .ask { display: grid; gap: 4px }
+.a-check.settled { grid-template-columns: 44px 1fr auto; align-items: center; background: var(--panel); padding: 10px 14px } .a-check.settled span { display: grid; line-height: 1.3 }
+.a-options, .b-pairs { display: grid; gap: 8px } .a-options > button:not(.plain), .b-pairs button { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 7px 12px 7px 8px; border: 2px solid var(--line); border-radius: 14px; background: var(--ground); text-align: start; line-height: 1.3 } .a-options span, .b-pairs span { display: grid }
+.a-options .plain { min-height: 44px; border: 0; background: none; color: var(--teal); font-weight: 700; text-align: start; text-decoration: underline; text-underline-offset: 3px; padding: 0 4px }
+.a-values, .b-values { display: grid; grid-template-columns: 1fr 1fr; gap: 8px } .a-values button, .b-values button { display: grid; place-items: center; align-content: center; min-height: 62px; padding: 6px; border: 2px solid var(--line); border-radius: 14px; background: var(--ground); line-height: 1.2 } .a-values button b, .b-values button b { font-size: 22px }
+.a-bulk { display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: var(--star-soft) } .a-bulk.drop { background: var(--drop-soft) } .a-bulk .btn { background: var(--ground) }
+.a-rows > li { border-bottom: 2px solid var(--line) } .a-rows > li > button:first-child, .b-rows button { display: grid; grid-template-columns: 44px 1fr auto; gap: 11px; align-items: center; width: 100%; min-height: 56px; padding: 5px 0; border: 0; background: none; text-align: start; font-weight: 700; line-height: 1.25 } .a-rows .values { padding: 8px 0 }
+.a .list { background: var(--panel) } .a .list .btn.second, .a .list .count { background: var(--ground) }
+.a .later { color: var(--soft) } .jump { display: flex; gap: 6px } .a .bar .chip { padding: 0 12px; font-size: 15px }
+
+/* ---- B: one question at a time */
+.b-top { flex: none; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px 0 10px } .b-back { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--panel); color: var(--teal) } .b-name { font-weight: 800; color: var(--teal); padding-inline-start: 10px } .b-of { font-weight: 800; white-space: nowrap }
+.b-line { flex: 1; height: 10px; border-radius: 9px; background: var(--panel); overflow: hidden } .b-line i { display: block; height: 100%; border-radius: 9px; background: var(--star); transition: width .3s }
+.b-page { flex: 1; overflow-y: auto; display: flex; flex-direction: column } .b-picture { flex: 1 0 auto; min-height: 190px; display: grid; place-items: center; padding: 14px 20px; background: var(--panel); margin: 4px 16px 0; border-radius: 22px } .b-picture .sketch { height: clamp(150px, 27vh, 260px) }
+.b-text { flex: none; display: grid; gap: 12px; padding: 20px 22px 16px; align-content: start } .b-text p { font-size: 17px } .b-text .soft { font-size: 15px }
+.b-actions { flex: none; display: grid; gap: 11px; padding: 10px 18px 20px } .b-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px } .b-two .btn { padding-inline: 8px; font-size: 15px }
+.b-values button { min-height: 84px } .b-values button b { font-size: 30px } .b-values button.on, .b-pairs button.on { border-color: var(--teal); background: var(--panel) }
+.b-count { display: grid; justify-items: center; gap: 4px; margin: 4px 16px 0; padding: 60px 30px 44px; background: var(--panel); border-radius: 22px } .b-count b, .b-half b { font-size: 96px; line-height: 1; color: var(--teal) } .b-count span, .b-half span { font-weight: 700; color: var(--soft) } .b-count progress { margin-top: 26px } .b-half { display: grid; justify-items: center }
+.dots { display: flex; gap: 14px; height: 116px; align-items: center } .dots i { width: 20px; height: 20px; border-radius: 50%; background: var(--teal); animation: dot 1.200s infinite } .dots i:nth-child(2) { animation-delay: .2s } .dots i:nth-child(3) { animation-delay: .4s } @keyframes dot { 40% { opacity: .2; transform: scale(.7) } }
+.b-lines { display: grid; gap: 14px } .b-lines li { display: grid } .b-steps { counter-reset: n; display: grid; gap: 12px } .b-steps li { counter-increment: n; display: block; position: relative; padding-inline-start: 42px; min-height: 30px; font-size: 17px } .b-steps li::before { content: counter(n); position: absolute; inset-inline-start: 0; top: -1px; width: 29px; height: 29px; border-radius: 50%; display: grid; place-items: center; background: var(--star); color: var(--star-ink); font-weight: 800; font-size: 15px }
+.b-drops { display: grid; gap: 16px } .b-total { display: flex; align-items: baseline; gap: 10px } .b-total b { font-size: 76px; line-height: 1; color: var(--teal) } .b-total span { font-size: 22px; font-weight: 800 }
+.b-sum { display: grid; gap: 8px } .b-sum li { padding: 9px 14px; border-radius: 12px; background: var(--panel); font-weight: 700; line-height: 1.35 } .b-sum .gain { background: var(--gain-soft); color: var(--gain) } .b-sum .drop { background: var(--drop-soft); color: var(--drop) } .b-sum .ask { background: var(--star-soft) }
+.b-rows li { border-bottom: 2px solid var(--line) } .b-one, .c-one { display: flex; gap: 14px; align-items: center } .b-one h1 { font-size: 22px } .b-fan { display: grid; gap: 10px }
+
+/* ---- C: the box */
+.c-top { flex: none; background: var(--fill); color: #fff; padding: 10px 12px 10px 16px; display: grid; gap: 9px } .c-title { display: flex; align-items: center; gap: 8px; min-height: 44px } .c-title h1 { font-size: 21px; white-space: nowrap } .c-title span { flex: 1; font-size: 14.500px; font-weight: 700; opacity: .92 } .round { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: #ffffff26; color: #fff }
+.c-chips { display: flex; gap: 7px; overflow-x: auto; margin: 0 -12px 0 -16px; padding: 3px 12px 3px 16px; scrollbar-width: none } .c-chips .chip:first-child { background: #fff; color: #0b5c6a } .c-chips .chip[aria-pressed=true] { box-shadow: 0 0 0 3px #fff, inset 0 0 0 2.500px currentColor }
+.c-flow { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px 30px; display: flex; flex-direction: column; gap: 12px; background: var(--panel); position: relative } .c-flow > .soft { margin: 0 } .c-flow .a-fold, .c-msg { background: var(--ground) } .c-msg { padding: 13px 15px; border-radius: 14px }
+.c-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px } .c-grid.few { grid-template-columns: repeat(3, 1fr); gap: 12px } .slot { position: relative; display: block; aspect-ratio: 1; border-radius: 13%; border: 2px dashed var(--line); padding: 0; background: none; content-visibility: auto } .slot.full { border: 0 } .slot .tile { width: 100%; height: 100% }
+.slot i { position: absolute; inset: -5px -5px auto auto; min-width: 27px; height: 27px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; font: 800 16px/1 'M PLUS Rounded 1c', system-ui; border: 2.500px solid #fff } .slot.ask { outline: 4px solid var(--star); outline-offset: 0; content-visibility: visible } .slot.down { outline: 4px solid #e2574c; content-visibility: visible } .slot.up, .slot.new, .slot.later { content-visibility: visible } .slot.ask i { background: var(--star); color: var(--star-ink) } .slot.down i { background: #cf3d33; color: #fff } .slot.up i, .slot.new i { background: #23723c; color: #fff } .slot.new i { font-size: 13px } .slot.later i { background: #4d676d; color: #fff }
+.few .slot:has(> small) { aspect-ratio: auto; background: var(--ground); padding-bottom: 5px } .few .slot:has(> small) .tile { height: auto; aspect-ratio: 1 } .slot > small { display: block; font-weight: 700; font-size: 14.500px; line-height: 1.3; padding-top: 5px; color: var(--ink) } .slot > span.tile { background: var(--line); border-radius: 13% }
+.c-hole { grid-column: 1 / -1; min-height: calc(var(--rows) * 60px); display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: center; padding: 18px; border-radius: 16px; border: 3px dashed var(--star); background: var(--star-soft) } .c-hole > div { display: grid; gap: 8px } .c-hole .sketch { height: 168px }
+.c-start { position: sticky; top: 24px; z-index: 1; margin: 8px 12px -470px; padding: 20px; border-radius: 22px; background: var(--ground); box-shadow: 0 10px 34px #0f2a3040; display: grid; gap: 12px; justify-items: center; text-align: center } .c-start .sketch { height: 170px } .c-start .link { text-align: center }
+.c-veil { position: absolute; inset: 0; z-index: 3; background: #0a1f2499; display: flex; align-items: flex-end } .c-sheet { width: 100%; max-height: 92%; display: flex; flex-direction: column; border-radius: 22px 22px 0 0; background: var(--ground) } .c-sheet.tall { height: 94% } .c-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 10px 8px 20px } .c-head h2 { font-size: 20px } .c-head button { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; background: none } .c-body { grid-auto-rows: max-content; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 22px; display: grid; gap: 12px; align-content: start } .c-body .legal { padding: 16px 0 0 }
+.c-sheet .proof { justify-content: flex-start } .c-sheet .b-values button { min-height: 68px } .c-sheet .b-values button b { font-size: 25px } .c-step { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 800; border-top: 2px solid var(--line); padding-top: 13px } .c-add { display: grid; grid-template-columns: 74px 1fr; gap: 14px; align-items: center } .c-add .sketch { height: 130px } .c-add > div { display: grid; gap: 7px; justify-items: start }
+.c .bar .ok { flex: none; font-size: 14.500px }
+
+/* ---- D: the page of A and the box of C */
+.app.inside { position: absolute; inset: 0; z-index: 4 }
+.d-brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px } .d-brand p { font-weight: 800; color: var(--star) } .d-brand button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px; background: #ffffff26; color: #fff; font-weight: 700 }
+.d .hero { padding-top: 12px } .d-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px } .d-two .btn { padding-inline: 8px }
+.d-peek { position: relative; display: grid; gap: 12px; padding: 12px 12px 14px; border: 0; border-radius: 18px; background: var(--panel) } .d-peek .slot { border-radius: 13% } .d-peek .btn { background: var(--ground) } .d .jump { flex-wrap: wrap }
+.d-steps { gap: 9px } .d-steps li { font-size: 16px } .d-ask { flex: none; font-weight: 800 } .d .bar .ok { flex: none }
+
+/* ---- Around the prototype, not part of it */
+.shell { height: 100dvh; display: flex; flex-direction: column } .phones { flex: 1; min-height: 0 }
+.proto { flex: none; position: relative; z-index: 9; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 8px; background: #16131c; color: #fff; font: 600 14px/1.2 system-ui, sans-serif }
+.proto button, .proto select { min-height: 40px; width: auto; border: 0; border-radius: 9px; background: #35303f; color: #fff; padding: 4px 13px; font: inherit } .proto button[aria-expanded=true] { background: #6b52d6 } .proto strong { min-width: 158px; text-align: center }
+.proto .fake { position: fixed; inset: 0 0 auto 0; margin: 0; pointer-events: none; padding: 12px 16px; background: #6b52d6; color: #fff; font-size: 15px; text-align: center }
+.proto .more { position: absolute; inset: auto 0 100% 0; display: grid; gap: 10px; padding: 14px; background: #16131c } .proto .more label { display: grid; gap: 4px; color: #c9c3d6 } .proto .more select, .proto .more button { width: 100%; min-height: 44px; font-size: 16px } .proto .more p { color: #c9c3d6; line-height: 1.4 }
+@media (min-width: 720px) {
+  .phones { display: flex; justify-content: center; gap: 28px; align-items: center; background: light-dark(#cfe3df, #081417); padding: 18px } .phones .frame { width: 392px; height: min(100%, 820px); border-radius: 30px; overflow: hidden; border: 9px solid #17242a; box-shadow: 0 18px 50px #0f2a3045; flex: none }
+  .proto { gap: 10px; padding: 8px 14px; flex-wrap: wrap } .proto .more { position: static; display: flex; align-items: center; padding: 0; background: none } .proto .more label { display: flex; align-items: center; gap: 8px } .proto .more select, .proto .more button { width: auto; min-height: 40px; font-size: 14px } .proto .more p, .proto .menu { display: none }
+}
+@media (min-width: 720px) and (max-width: 1290px) { .proto .wide { display: none } }
+@media (max-width: 719px) { .phones .frame { height: 100% } .proto .wide { display: none } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }
