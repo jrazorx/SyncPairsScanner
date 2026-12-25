@@ -64,6 +64,10 @@ _Avoid_: Session, upload, import
 A scan that accounts for every sync pair the game counts: each one has a tile whose pair is sure, or was settled by the player.
 _Avoid_: Full scan, finished scan
 
+**Last scan**:
+The scan that stays on the player's device, with their answers and the baseline they gave, until they start a new one.
+_Avoid_: Saved scan (a save is what SyncPairsTracker imports), history
+
 **Tile**:
 The square that shows one sync pair on the Upgrades screen. Not one of the tiles of a sync grid, which the scanner never reads.
 _Avoid_: Icon, card, cell
