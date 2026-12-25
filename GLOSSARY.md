@@ -73,8 +73,12 @@ SyncPairsTracker's own picture of a sync pair at a given star count.
 _Avoid_: Icon (alone), template, sprite
 
 **Reference image**:
-A picture of one trainer or one Pokémon, in one look, that the scanner compares tiles with.
+A picture of one trainer or one Pokémon, in one look, that the reference points are taken from.
 _Avoid_: Reference icon (that one shows the whole pair), template, sprite
+
+**Reference points**:
+The colours of a reference image at a few scattered places, too few to recognise the picture. The scanner compares tiles with them.
+_Avoid_: Mosaic, thumbnail, fingerprint
 
 **Reading**:
 What the scanner understood from one tile: which sync pair it shows, and the progress that is visible on it.
