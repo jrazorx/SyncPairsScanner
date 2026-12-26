@@ -84,6 +84,10 @@ _Avoid_: Reference icon (that one shows the whole pair), template, sprite
 The colours of a reference image at a few scattered places, too few to recognise the picture. The scanner compares tiles with them.
 _Avoid_: Mosaic, thumbnail, fingerprint
 
+**Reference data**:
+Everything the scanner knows about the sync pairs before it reads a screenshot: their names, their reference points, what their tiles can show, and what SyncPairsTracker accepts for them.
+_Avoid_: Database, pair list (that one is SyncPairsTracker's)
+
 **Reading**:
 What the scanner understood from one tile: which sync pair it shows, and the progress that is visible on it.
 _Avoid_: Detection, match, result
@@ -95,6 +99,10 @@ _Avoid_: Error, low confidence
 **Missing pair**:
 A sync pair that the game counts, but that no screenshot shows whole. The scanner knows how many there are and where in the list, not which ones.
 _Avoid_: Unseen pair (that one is known by its name), not owned
+
+**Unknown pair**:
+A sync pair that the reference data does not have yet, often because it just came out in the game. The scanner sees its tile but cannot name it.
+_Avoid_: New pair (a pair of the box that is not in the baseline), missing pair, unseen pair
 
 ### Tracking
 
