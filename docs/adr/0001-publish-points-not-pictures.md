@@ -12,4 +12,4 @@ The scanner has to compare each tile with the game's portraits, but no permissio
 ## Consequences
 
 - Two pictures can differ between the points. So when several pairs fit, the scanner compares them directly, and each update of the data adds points where two pictures look alike.
-- Automated tests run on tiles that we draw ourselves. Tests on real screenshots only run on the owner's PC.
+- Automated tests run on tiles that we draw ourselves. The real screenshots are in a private repository of the owner, which the tests of this repository can only read.
