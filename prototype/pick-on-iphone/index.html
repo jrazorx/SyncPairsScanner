@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The rule of the one-file scanner, except that this page may talk to the PC that serves it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>PROTOTYPE : test sur iPhone</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; --line: #8884; --main: #2563c9; --good: #1d8a4f; --bad: #c43c2c; font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+  body { margin: 0 auto; max-width: 620px; padding: 18px 16px 90px; }
+  h1 { font-size: 1.35rem; margin: 0 0 6px; } h2 { font-size: 1.08rem; margin: 0 0 6px; } p { margin: 0 0 10px; }
+  section { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 14px 0; }
+  section.done { border-color: var(--good); } section.done h2::after { content: ' ✓'; color: var(--good); }
+  button, .pick { display: block; box-sizing: border-box; width: 100%; margin: 10px 0 0; padding: 14px; border: 0; border-radius: 12px; background: var(--main); color: #fff; font: inherit; font-weight: 600; text-align: center; }
+  button.quiet { background: #8883; color: inherit; } button:disabled { opacity: .45; }
+  .pick { position: relative; } .pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
+  .said { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #8882; font-size: .94rem; overflow-wrap: anywhere; } .said:empty { display: none; }
+  .part { margin: 26px 0 0; } .field { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; } .field input { width: 8em; margin-left: auto; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; font: inherit; } .field.done::after { content: '✓'; color: var(--good); }
+  details { margin: 26px 0; } summary { padding: 10px 0; opacity: .8; }
+  .bad { color: var(--bad); font-weight: 600; } .small { font-size: .88rem; opacity: .8; } ol { margin: 0 0 4px; padding-left: 1.3em; }
+</style>
+<h1>Test sur iPhone</h1>
+<p>Cette page ne sert qu'à mesurer ce que l'iPhone donne à une page web quand on choisit des captures.</p>
+<p class="small">Tes images restent sur l'iPhone. Seuls des chiffres, des noms de fichiers et ce qui a été lu partent vers ton PC, par ton Wi-Fi.</p>
+<p id="state" class="said" role="status">Préparation…</p>
+
+<h2 class="part">Sur l'iPhone de 2025 : 5 minutes</h2>
+
+<section id="size"><h2>1. La place prise par Safari</h2>
+  <p>Elle se lit dans Réglages > Général > Stockage iPhone > Safari. Note la première valeur <b>avant</b> de choisir les captures.</p>
+  <label class="field">Avant <input data-size="before" placeholder="412 Mo" autocomplete="off"></label>
+  <label class="pick">Choisir 46 captures<input type="file" accept="image/*" multiple data-step="size"></label>
+  <label class="field">Après <input data-size="after" placeholder="535 Mo" autocomplete="off"></label><div class="said"></div></section>
+
+<section id="kept"><h2>2. Ce que l'iPhone garde</h2>
+  <ol><li>Ferme <b>cet onglet</b>, puis ouvre la même adresse dans un nouvel onglet.</li><li>Relis la place prise par Safari : <label class="field">Onglet fermé <input data-size="closed" placeholder="412 Mo" autocomplete="off"></label></li><li>Ouvre la même adresse dans un <b>onglet privé</b>, attends « Prêt », puis recharge la page une fois.</li></ol>
+  <p>Il n'y a rien d'autre à toucher : la page écrit ici ce qu'elle retrouve.</p><div class="said"></div></section>
+
+<h2 class="part">Sur l'iPhone de 2019, si tu peux : 5 minutes</h2>
+
+<section id="speed"><h2>3. La vitesse</h2>
+  <p>Garde la page à l'écran. Compte une à deux minutes.</p>
+  <button data-run="quick" disabled>Mesurer la vitesse</button><div class="said"></div></section>
+
+<section id="older"><h2>4. Des captures</h2>
+  <p>Choisis-en autant que tu peux, jusqu'à 46. N'importe lesquelles conviennent.</p>
+  <label class="pick">Choisir des captures<input type="file" accept="image/*" multiple data-step="older"></label><div class="said"></div></section>
+
+<details><summary>Les étapes du premier soir</summary>
+<section><h2>Vitesse, la mesure complète</h2><button data-run="speed" disabled>Tout mesurer</button><p class="small">Le résultat s'affiche à l'étape 3.</p></section>
+
+<section id="pick-23"><h2>Une vingtaine de captures</h2>
+  <ol><li>Touche le bouton, puis « Photothèque ».</li><li>Sélectionne 23 captures : glisse le doigt dessus pour aller vite.</li><li>Valide <b>une seule fois</b>, en appuyant au même moment sur la barre d'espace du PC. Puis attends.</li></ol>
+  <label class="pick">Choisir 23 captures<input type="file" accept="image/*" multiple data-step="pick-23"></label><div class="said"></div></section>
+
+<section id="pick-46"><h2>Le double</h2>
+  <p>Même chose avec 46 captures.</p>
+  <label class="pick">Choisir 46 captures<input type="file" accept="image/*" multiple data-step="pick-46"></label><div class="said"></div></section>
+
+<section id="formats"><h2>Captures HDR</h2>
+  <p>Seulement sur un iPhone qui propose le format HDR. Prends les mêmes captures HDR à chaque fois, 4 suffisent.</p>
+  <label class="pick">A. Photothèque, sans rien changer<input type="file" accept="image/*" multiple data-step="hdr-plain"></label>
+  <label class="pick">B. Photothèque, Options, format « Actuel »<input type="file" accept="image/*" multiple data-step="hdr-current"></label>
+  <label class="pick">C. « Choisir le fichier » (app Fichiers)<input type="file" accept="image/*" multiple data-step="hdr-files"></label><div class="said"></div></section>
+
+<section id="leave"><h2>Partir pendant le chargement</h2>
+  <p>Choisis 46 captures et valide. Reviens tout de suite à l'écran d'accueil, attends 10 secondes, puis rouvre Safari.</p>
+  <label class="pick">Choisir 46 captures, puis partir<input type="file" accept="image/*" multiple data-step="leave"></label><div class="said"></div></section>
+
+<section id="private"><h2>Les couleurs dans un onglet privé</h2>
+  <p>Ouvre la même adresse dans un onglet privé, et touche ce bouton là-bas.</p>
+  <button data-run="private" disabled>Comparer les couleurs</button><div class="said"></div></section>
+</details>
+
+<button id="copy" class="quiet">Copier le rapport</button>
+<script type="module" src="page.js"></script>
+</html>

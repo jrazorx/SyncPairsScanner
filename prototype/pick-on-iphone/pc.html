@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE : chronomètre du test iPhone</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; font: 16px/1.45 system-ui, sans-serif; }
+  body { margin: 0 auto; max-width: 760px; padding: 18px; } h1 { font-size: 1.3rem; margin: 0 0 8px; }
+  .top { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; } img { width: 190px; height: 190px; image-rendering: pixelated; background: #fff; border-radius: 8px; }
+  #done { width: 100%; margin: 16px 0; padding: 26px; border: 0; border-radius: 14px; background: #2563c9; color: #fff; font: inherit; font-size: 1.25rem; font-weight: 600; } #done.hit { background: #1d8a4f; }
+  code { font-size: 1.1rem; } ol { padding-left: 1.3em; } li { margin: 4px 0; } time { opacity: .65; margin-right: 8px; }
+</style>
+<h1>Chronomètre du test iPhone</h1>
+<div class="top"><img src="qr.png" alt="QR code de l'adresse"><div><p>Sur l'iPhone, vise ce code avec l'appareil photo, ou tape dans Safari :</p><p><code id="address"></code></p></div></div>
+<button id="done">Barre d'espace : « je valide »</button>
+<ol id="log" reversed></ol>
+<script type="module">
+  const button = document.getElementById('done'), list = document.getElementById('log');
+  const press = async () => { button.classList.add('hit'); button.textContent = 'Noté. La page attend les captures…'; await fetch('event', { method: 'POST', body: JSON.stringify({ event: 'done', from: 'pc' }) }); };
+  button.onpointerdown = press;
+  addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); press(); } });
+  document.getElementById('address').textContent = (await fetch('about').then((r) => r.json())).address.join(' ou ');
+  const s = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+  const WORDS = {
+    opened: (e) => `Page ouverte sur ${/iPhone/.test(e.agent) ? 'iPhone' : 'un autre appareil'} (${e.screen})`, 'picker-opened': (e) => `Choix ouvert (${e.step})`, done: () => 'Validé',
+    picked: (e) => `${e.count} images reçues${e.sinceDone ? `, ${s(e.sinceDone)} après la validation` : ''}`, cancelled: () => 'Rien reçu : choix annulé', 'pick-read': (e) => `${e.pictures} images lues en ${s(e.wall)}${e.failed ? `, ${e.failed} ratées` : ''}`,
+    speed: (e) => `Vitesse : ${e.way} × ${e.workers}, ${e.pictures} images en ${s(e.wall)}`, kept: (e) => (e.found ? `Retrouvé : ${e.bytes} images sur ${e.of} en octets, ${e.blobs} en fichiers` : `Première visite. En octets : ${e.saved?.bytes ?? '?'}. En fichiers : ${e.saved?.blobs ?? '?'}`), size: (e) => `Place de Safari (${e.when}) : ${e.value}`, hidden: () => 'Page quittée', visible: () => 'Page revenue', sent: (e) => `${e.count} images envoyées au PC`, failed: (e) => `Problème : ${e.error}`, 'private-tab': () => 'Onglet privé',
+  };
+  let after = 0;
+  setInterval(async () => {
+    const news = await fetch(`events?after=${after}`).then((r) => r.json()).catch(() => []);
+    after += news.length;
+    for (const e of news) {
+      if (!WORDS[e.event]) continue;
+      const line = document.createElement('li');
+      line.innerHTML = `<time>${e.time}</time>${WORDS[e.event](e)}`;
+      list.prepend(line);
+      if (e.event === 'picked' || e.event === 'cancelled' || e.event === 'picker-opened') { button.classList.remove('hit'); button.textContent = 'Barre d\'espace : « je valide »'; }
+    }
+  }, 400);
+</script>
+</html>
