@@ -86,6 +86,7 @@ createServer(async (request, response) => {
     }
     if (!path) return send(readFileSync(join(HERE, 'index.html')), TYPES.html);
     if (path === 'pc') return send(readFileSync(join(HERE, 'pc.html')), TYPES.html);
+    if (path === 'bench') return send(readFileSync(join(HERE, 'bench.html')), TYPES.html);
     if (['page.js', 'shared.js'].includes(path)) return send(readFileSync(join(HERE, path)), TYPES.js);
     if (path === 'worker-code') return send(gzipSync(workerCode()), 'text/plain; charset=utf-8', { 'content-encoding': 'gzip' });
     if (path === 'clock') return send(String(Date.now()), 'text/plain');
