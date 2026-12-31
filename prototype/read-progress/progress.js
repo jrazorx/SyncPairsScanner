@@ -78,7 +78,20 @@ export function loadMarks(text) {
     for (const i of mark.used) mask[i] = 1;
     return { ...mark, values: Float32Array.from(mark.values), used: Uint16Array.from(mark.used), mask };
   });
+  // The other fonts of the game: the same object, with other digits at other places.
+  const ready = (marks) => marks.map((mark) => { const mask = new Uint8Array(mark.values.length); for (const i of mark.used) mask[i] = 1; return { ...mark, values: Float32Array.from(mark.values), used: Uint16Array.from(mark.used), mask }; });
+  known.headers = (known.counts ?? [{ name: 'latin', with: 'latin', pitch: 12.6, top: 6, left: -1.7, area: MARKS.count, marks: known.count }]).map((c) => ({ ...c, marks: c.marks[0].mask ? c.marks : ready(c.marks) }));
+  known.name = 'latin'; known.limit = LIMITS.digit; known.areas = { level: MARKS.level, digit: MARKS.digit }; known.energy = ENERGY;
+  known.sets = [known, ...(known.fonts ?? []).map((f) => ({ ...known, limit: LIMITS.hansDigit, ...f, level: ready(f.level), digit: ready(f.digit) }))];
   return known;
+}
+
+/** The set of digits that fits the levels of the tiles best. No word is read, and the language is never asked. */
+export function chooseFont(picture, tiles, scale, known) {
+  if (known.sets.length < 2) return known;
+  const middle = (l) => l.sort((a, b) => a - b)[l.length >> 1];
+  const gaps = known.sets.map((set) => middle(tiles.map(({ x, y }) => readMarks(picture, [{ x: x + set.areas.level.u * scale, y: y + set.areas.level.v * scale }], scale, set.areas.level, set.level).marks[0].gap)));
+  return known.sets[gaps.indexOf(Math.min(...gaps))];
 }
 
 /**
@@ -128,7 +141,7 @@ export function readMarks(picture, places, scale, area, known, { from = { dx: 0,
  * How far a mark may be from the known one, in levels from 0 to 255, and how clearly it must be on its side of the
  * others. Colours: how far a colour may be from the known one. Set on the setup pairs only: see the measurements.
  */
-export const LIMITS = { level: 42, digit: 20, star: 60, ex: 60, count: 30, side: 0.6, colour: 60, blue: 0.06 };
+export const LIMITS = { level: 42, digit: 20, hansDigit: 25, star: 60, ex: 60, count: 30, side: 0.6, colour: 60, blue: 0.06, outline: 1.15 };
 export const clear = (mark, limit) => mark.gap <= limit && mark.side >= LIMITS.side;
 
 // ---------------------------------------------------------------- Stars, move level, superawakening level
@@ -159,7 +172,7 @@ export const brightness = (rgb, i) => Math.max(rgb[i * 3], rgb[i * 3 + 1], rgb[i
  * only has blues: `blue` is the share of blue minus the share of warm colours. The light that runs over the mark whitens
  * the colours, but it leaves the border alone.
  */
-export function readShape(picture, x, y, scale, { points, hexagon, swirl }) {
+export function readShape(picture, x, y, scale, { points, hexagon, swirl, pictures }) {
   const rgb = sampleMark(picture, x + SHAPE.u * scale, y + SHAPE.v * scale, scale, SHAPE);
   let light = 0, blue = 0;
   for (const i of points) light += brightness(rgb, i) / points.length;
@@ -168,16 +181,28 @@ export function readShape(picture, x, y, scale, { points, hexagon, swirl }) {
     if (b > 170 && b - r > 60) blue++;
     else if ((r > 170 && r - b > 40) || (r > 190 && r - g > 40)) blue--;
   }
-  return { swirl: (hexagon - light) / (hexagon - swirl), blue: blue / INSIDE.length };
+  return { swirl: (hexagon - light) / (hexagon - swirl), blue: blue / INSIDE.length, outline: faded(rgb, pictures.swirl) / faded(rgb, pictures.hexagon) };
+}
+/**
+ * How far a mark is from one of the two drawings, when a glint makes it paler. Each colour is then on its way from the drawn
+ * one to white, by the same share for the whole mark. The outline of the swirl keeps its spikes, however pale it gets.
+ */
+function faded(rgb, { cells, rgb: drawn }) {
+  let up = 0, down = 0, sum = 0;
+  for (let i = 0; i < cells.length; i++) for (let c = 0; c < 3; c++) { const d = drawn[i * 3 + c], room = 255 - d; up += room * (rgb[cells[i] * 3 + c] - d); down += room * room; }
+  const share = Math.max(0, Math.min(1, up / down));
+  for (let i = 0; i < cells.length; i++) for (let c = 0; c < 3; c++) { const d = drawn[i * 3 + c]; sum += Math.min(80, Math.abs(rgb[cells[i] * 3 + c] - d - share * (255 - d))) ** 2; }
+  return Math.sqrt(sum / cells.length / 3) + 1;
 }
 
 /** From 1 to 5 in the hexagon, from 6 to 10 in the swirl, as SyncPairsTracker counts. */
 export function readLevel(picture, x, y, scale, known) {
-  const { level } = MARKS, reasons = [];
+  const { level } = known.areas, reasons = [];
   const { dx, dy, marks: [digit] } = readMarks(picture, [{ x: x + level.u * scale, y: y + level.v * scale }], scale, level, known.level, { enough: 0.2 * LIMITS.level });
-  const shape = readShape(picture, x + dx * scale, y + dy * scale, scale, known.shape), swirl = shape.swirl > 0.5;
+  const shape = readShape(picture, x + dx * scale, y + dy * scale, scale, known.shape), pale = Math.abs(shape.swirl - 0.5) < LIMITS.side - 0.5 || shape.swirl > 0.5 !== shape.blue > LIMITS.blue, swirl = pale ? shape.outline < 1 : shape.swirl > 0.5;
   if (!clear(digit, LIMITS.level)) reasons.push('level digit not clear');
-  if (Math.abs(shape.swirl - 0.5) < LIMITS.side - 0.5 || swirl !== shape.blue > LIMITS.blue) reasons.push('hexagon or swirl not clear');
+  // Colours that are not clear leave the decision to the outline. Clear ones must not go against it.
+  if (pale ? Math.max(shape.outline, 1 / shape.outline) < LIMITS.outline : swirl !== shape.outline < 1) reasons.push('hexagon or swirl not clear');
   return { value: digit.value + (swirl ? 5 : 0), reasons, details: { digit, shape, dx, dy } };
 }
 
@@ -201,17 +226,17 @@ export function readBand(picture, x, y, scale) {
  */
 export function readEnergy(picture, x, y, scale, known, from) {
   const read = (layout) => {
-    const places = [...layout.used, ...layout.cap].map((u) => ({ x: x + u * scale, y: y + MARKS.digit.v * scale }));
-    const { marks } = readMarks(picture, places, scale, MARKS.digit, known.digit, { from, steps: [0.2, 0.1], enough: 0.75 * LIMITS.digit, atMost: 4 * LIMITS.digit });
+    const places = [...layout.used, ...layout.cap].map((u) => ({ x: x + u * scale, y: y + known.areas.digit.v * scale }));
+    const { marks } = readMarks(picture, places, scale, known.areas.digit, known.digit, { from, steps: [0.4, 0.2, 0.1], enough: 0.75 * known.limit, atMost: 8 * LIMITS.digit });
     return { layout, marks, worst: Math.max(...marks.map((d) => d.gap)) };
   };
   // Four digits are by far the most common. The other layout is only tried when they do not fit at all.
-  let best = read(ENERGY[0]);
-  if (best.worst > LIMITS.digit) { const other = read(ENERGY[1]); if (other.worst < best.worst) best = other; }
+  let best = read(known.energy[0]);
+  if (best.worst > known.limit) { const other = read(known.energy[1]); if (other.worst < best.worst) best = other; }
   const { layout, marks } = best;
   const number = (list) => list.reduce((n, d) => n * 10 + d.value, 0), digits = marks.slice(layout.used.length);
   const used = number(marks.slice(0, layout.used.length)), cap = number(digits), reasons = [];
-  if (!digits.every((d) => clear(d, LIMITS.digit))) reasons.push('energy cap not clear');
+  if (!digits.every((d) => clear(d, known.limit))) reasons.push('energy cap not clear');
   else if (!CAPS.includes(cap) || used > cap) reasons.push('impossible energy');
   return { value: cap, used, reasons, details: marks };
 }

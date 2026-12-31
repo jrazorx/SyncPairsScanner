@@ -355,6 +355,8 @@ function cellsOf(map, { pitch, left, top }, layout) {
 
 /** A cut tile looks right on one side only, so both halves must fit. */
 export const isTile = (cell) => cell.upper > 0.4 && cell.lower > 0.4;
+/** Once the grid is known. A tile that glows looks less like the others, and an empty place stays under 0. */
+export const maybeTile = (cell) => cell.upper > 0.2 && cell.lower > 0.2;
 
 /** Slides and stretches the grid until the average of its tiles fits the layout best. */
 function settle(map, grid, layout) {
@@ -399,7 +401,7 @@ export function findTiles(picture, layout) {
   const grid = settle(map, { pitch: columns.pitch, left: columns.left, top }, layout);
   const f = map.factor;
   const cells = cellsOf(map, grid, layout).map((c) => ({ ...c, x: c.x * f, y: c.y * f }));
-  return { pitch: grid.pitch * f, left: grid.left * f, top: grid.top * f, cells, tiles: cells.filter(isTile) };
+  return { pitch: grid.pitch * f, left: grid.left * f, top: grid.top * f, cells, tiles: cells.filter(maybeTile) };
 }
 
 // ---------------------------------------------------------------- The reference file
@@ -492,7 +494,9 @@ function scoreAt(picture, x, y, scale, area, set, index) {
  * portrait best, and the grid that passes through these places is kept.
  */
 export function alignGrid(picture, grid, reference, wanted = 8) {
-  return alignOnce(picture, alignOnce(picture, grid, reference, wanted), reference, wanted);
+  // A few tiles are enough, most of the time. When too few of them are recognised, all of them are used.
+  const align = (from) => { const few = alignOnce(picture, from, reference, wanted); return few.anchors.length >= 5 ? few : alignOnce(picture, from, reference, Infinity); };
+  return align(align(grid));
 }
 function alignOnce(picture, grid, reference, wanted) {
   const scale = grid.pitch / CELL, area = AREAS.trainer, set = reference.trainer;

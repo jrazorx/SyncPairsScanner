@@ -5,8 +5,8 @@
 // their colour: the dark bar that holds the number of pairs, above the tiles, and the panel of the nine tab buttons,
 // below them. Heights are in pixels of the first phone, from these two landmarks. Widths start from the left edge of the
 // game, which is not the one of the picture when the screen has black bars.
-import { CELL, readScrollBar } from '../identify-pairs/recognise.js';
-import { LIMITS, MARKS, clear, readMarks } from './progress.js';
+import { CELL, isTile, readScrollBar } from '../identify-pairs/recognise.js';
+import { LIMITS, clear, readMarks } from './progress.js';
 
 const BAR = [50, 120, 140], PANEL = [110, 169, 183], PALE = [222, 246, 244];
 
@@ -18,7 +18,6 @@ const TABS = [
 ];
 const TAB_LINES = [18, 86]; // above the words of each row of buttons, from the top of the panel
 const TILES = 57; // from the left edge of the game to the first column of tiles
-const DIGIT = { pitch: 12.6, top: 6, left: -1.7 }; // the digits are evenly spaced, and their middle is a little left of the shape's
 
 const colourAt = (p, x, y) => {
   const i = Math.round(x), j = Math.round(y), s = (j * p.width + i) * 4;
@@ -44,10 +43,9 @@ function stretch(picture, at, from, to, colour, gap = 2) {
  */
 export function readScreen(picture, grid, known) {
   const scale = grid.pitch / CELL, left = grid.left - TILES * scale, missing = [];
-  const firstTile = Math.min(...grid.tiles.map((t) => t.y)), lastTile = Math.max(...grid.tiles.map((t) => t.y));
+  const sure = grid.tiles.filter(isTile), rows = (sure.length ? sure : grid.tiles).map((t) => t.y), firstTile = Math.min(...rows), lastTile = Math.max(...rows);
 
-  const bar = stretch(picture, (y) => [left + 50 * scale, y], 0, firstTile, BAR);
-  const header = bar && bar.length > 22 * scale && bar.length < 45 * scale ? bar : null;
+  const header = findBar(picture, left, scale, firstTile + 1.3 * grid.pitch);
   const side = stretch(picture, (y) => [left + 4 * scale, y], lastTile, picture.height - 1, PANEL);
   const panel = side && side.length > 100 * scale && side.length < 200 * scale ? side : null;
   if (!header) missing.push('header');
@@ -63,6 +61,23 @@ export function readScreen(picture, grid, known) {
     list: header && panel ? { trackTop: header.from + 58 * scale, trackBottom: panel.from - 103 * scale, firstRow: header.from + 74 * scale } : null,
     scrollBar: readScrollBar(picture, grid),
   };
+}
+
+/**
+ * The dark bar of the header. It is looked for where no word covers it, in any language, between the number of pairs and
+ * the button on the right. The first row of tiles can start above it, so the search goes down to the second one.
+ */
+function findBar(picture, left, scale, bottom) {
+  const dark = (x, y) => near(colourAt(picture, left + x * scale, y), BAR, 45);
+  for (let y = 0, from = -1; y <= bottom; y++) {
+    if (dark(380, y)) { if (from < 0) from = y; continue; }
+    if (from >= 0 && y - from > 22 * scale && y - from < 45 * scale) {
+      const middle = (from + y - 1) / 2;
+      if ([320, 350, 410, 435].every((x) => dark(x, middle))) return { from, to: y - 1 }; // a bar, not a part of a tile
+    }
+    from = -1;
+  }
+  return null;
 }
 
 /** The open tab is the white button. */
@@ -86,23 +101,39 @@ function readFilter(picture, top, grid, scale) {
 
 /** The number of pairs, in the pale shape on the dark bar. It is the number of filtered pairs when a filter is on. */
 function readCount(picture, top, grid, scale, known) {
-  const found = findCount(picture, top, grid, scale);
-  if (!found) return { value: null, reasons: ['number of pairs not found'] };
-  if (!known.count.length || !found.length) return { value: null, reasons: ['number of pairs not clear'] };
-  const { marks } = readMarks(found.dark, found.places(found.length), scale, MARKS.count, known.count);
-  return { value: marks.reduce((sum, d) => sum * 10 + d.value, 0), reasons: marks.every((d) => clear(d, LIMITS.count)) ? [] : ['number of pairs not clear'], details: marks };
+  const shape = findShape(picture, top, grid, scale);
+  if (!shape) return { value: null, reasons: ['number of pairs not found'] };
+  // The game writes this number with one of three fonts. The tiles leave one or two of them.
+  let best = null;
+  for (const header of known.headers.filter((h) => h.with === known.name)) {
+    const found = findCount(shape, header, scale);
+    if (!found.length) continue;
+    const { marks } = readMarks(shape.dark, found.places(found.length), scale, header.area, header.marks, { steps: [0.8, 0.4, 0.2] }), worst = Math.max(...marks.map((d) => d.gap));
+    if (!best || worst < best.worst) best = { marks, worst, font: header.name };
+  }
+  if (!best) return { value: null, reasons: ['number of pairs not clear'] };
+  const { marks, font } = best;
+  return { value: marks.reduce((sum, d) => sum * 10 + d.value, 0), font, reasons: marks.every((d) => clear(d, LIMITS.count)) ? [] : ['number of pairs not clear'], details: marks };
+}
+
+/** The pale shape that holds the number, digits included: on some screens they start as high as the shape itself. */
+export function findShape(picture, top, grid, scale) {
+  let shape = null;
+  for (let h = 4; h <= 8; h++) {
+    const s = stretch(picture, (x) => [x, top + h * scale], grid.left, grid.left + 385 * scale, PALE, 14 * scale);
+    if (s && s.length > (shape?.length ?? 60 * scale)) shape = s;
+  }
+  return shape && { ...shape, dark: darkened(picture, shape, top, scale) };
 }
 
 /** Where the digits of the number are, and how many there are: the number is centred, and its digits evenly spaced. */
-export function findCount(picture, top, grid, scale) {
-  const shape = stretch(picture, (x) => [x, top + 4 * scale], grid.left, grid.left + 3 * grid.pitch, PALE);
-  if (!shape || shape.length < 60 * scale) return null;
-  const dark = darkened(picture, shape, top, scale), middle = (shape.from + shape.to + 1) / 2 - dark.x + DIGIT.left * scale;
-  const left = (n, i) => middle + (i - n / 2) * DIGIT.pitch * scale;
-  const places = (n) => Array.from({ length: n }, (_, i) => ({ x: left(n, i), y: DIGIT.top * scale }));
+export function findCount(shape, header, scale) {
+  const { dark } = shape, middle = (shape.from + shape.to + 1) / 2 - dark.x + header.left * scale;
+  const left = (n, i) => middle + (i - n / 2) * header.pitch * scale;
+  const places = (n) => Array.from({ length: n }, (_, i) => ({ x: left(n, i), y: header.top * scale }));
   // The number is as short as it can be, provided that nothing is written on either side of it.
-  const length = [1, 2, 3, 4].find((n) => ink(dark, left(n, -1), scale) < 0.06 && ink(dark, left(n, n), scale) < 0.06) ?? 0;
-  return { dark, places, length };
+  const length = [1, 2, 3, 4].find((n) => ink(dark, left(n, -1), scale, header.pitch) < 0.06 && ink(dark, left(n, n), scale, header.pitch) < 0.06) ?? 0;
+  return { places, length };
 }
 
 /** The pale shape alone, as white digits on black, so that they are compared like all the others. */
@@ -116,8 +147,8 @@ function darkened(picture, shape, top, scale) {
   return { x, y, width, height, data };
 }
 /** The share of a digit's place that is written on. */
-function ink(dark, x, scale) {
+function ink(dark, x, scale, pitch) {
   let sum = 0, n = 0;
-  for (let j = Math.round(9 * scale); j < 24 * scale; j++) for (let i = Math.round(x + 1.5 * scale); i < x + 10.5 * scale; i++) { sum += i < 0 || i >= dark.width ? 0 : dark.data[(j * dark.width + i) * 4]; n++; }
+  for (let j = Math.round(9 * scale); j < 24 * scale; j++) for (let i = Math.round(x + 1.5 * scale); i < x + (pitch - 2.1) * scale; i++) { sum += i < 0 || i >= dark.width ? 0 : dark.data[(j * dark.width + i) * 4]; n++; }
   return sum / n / 255;
 }

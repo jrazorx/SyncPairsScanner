@@ -1,7 +1,7 @@
 // PROTOTYPE, throwaway. The part worth keeping: from one screenshot to its readings, then from all the screenshots of a
 // scan to one line per pair. The page's Workers and the Node scripts both run this.
 import { CELL, alignGrid, findTiles, gather, readTile, rowInList } from '../identify-pairs/recognise.js';
-import { contradictions, readProgress } from './progress.js';
+import { chooseFont, contradictions, readProgress } from './progress.js';
 import { readScreen } from './screen.js';
 
 /** One screenshot. `lap`, when given, is called after each step, to time them. */
@@ -11,13 +11,15 @@ export function readScreenshot(picture, reference, known, lap = () => {}) {
   if (found.tiles.length < 3) return { screen: { missing: ['tiles'] }, tiles: [] };
   const grid = alignGrid(picture, found, reference), scale = grid.pitch / CELL;
   lap('align');
-  const screen = readScreen(picture, grid, known);
+  const font = chooseFont(picture, grid.tiles, scale, known), screen = readScreen(picture, grid, font), { list } = screen;
+  // A tile runs from 3 units above its corner to the foot of its band, 138 units lower. The edges of the list cut the others.
+  const whole = grid.tiles.filter((t) => !list || (t.y - 3 * scale >= list.trackTop - 1.5 * scale && t.y + 138 * scale <= list.trackBottom + 1.5 * scale));
   lap('screen');
-  const pairs = grid.tiles.map((t) => readTile(picture, t.x, t.y, scale, reference));
+  const pairs = whole.map((t) => readTile(picture, t.x, t.y, scale, reference));
   lap('pairs');
-  const tiles = grid.tiles.map(({ row, col, x, y }, i) => ({ row, col, x, y, read: pairs[i], progress: readProgress(picture, x, y, scale, known, screen.tab.value) }));
+  const tiles = whole.map(({ row, col, x, y }, i) => ({ row, col, x, y, read: pairs[i], progress: readProgress(picture, x, y, scale, font, screen.tab.value) }));
   lap('progress');
-  return { width: picture.width, height: picture.height, pitch: grid.pitch, left: grid.left, top: grid.top, screen, tiles };
+  return { width: picture.width, height: picture.height, pitch: grid.pitch, left: grid.left, top: grid.top, anchors: grid.anchors.length, font: font.name, screen, tiles };
 }
 
 /** The number of pairs of a tab: what most of its screenshots show. */
