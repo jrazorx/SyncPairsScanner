@@ -2,14 +2,14 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { CAPTURES, PRIVATE } from '../identify-pairs/paths.mjs';
+import { CAPTURES, DATA } from '../identify-pairs/paths.mjs';
 import { decodePng } from '../identify-pairs/png.mjs';
 import { loadScreenshot, screenshotFiles, truth } from '../identify-pairs/lib-node.mjs';
 
 export { isMainThread, isSetupPair, loadScreenshot, referenceFile, runPool, savePng, serveJobs, sheet, crop, screenshotFiles } from '../identify-pairs/lib-node.mjs';
 export { truthOf } from '../identify-pairs/read-all.mjs';
 
-export const OUT = join(PRIVATE, 'prototype-read-progress');
+export const OUT = join(DATA, 'prototype-read-progress');
 mkdirSync(OUT, { recursive: true });
 
 /** The known marks, made by build-marks.mjs. They are cut from the private screenshots, so they stay out of the repository. */

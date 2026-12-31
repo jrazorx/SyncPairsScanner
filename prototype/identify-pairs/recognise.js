@@ -95,7 +95,9 @@ export function visibleCells(area) {
     for (let col = 0; col < area.cols; col++)
       if (area.visible(area.x + ((col + 0.5) * area.width) / area.cols, area.y + ((row + 0.5) * area.height) / area.rows))
         cells.push(row * area.cols + col);
-  return (area.cells = Uint16Array.from(cells));
+  const every = Number(globalThis.process?.env.SPARSE ?? 5), step = { 1: 0, 2: 1, 3: 1, 4: 2, 5: 2, 6: 2, 7: 3, 8: 3 }[every];
+  const kept = area.place && every > 1 ? cells.filter((cell) => ((cell % area.cols) + step * Math.floor(cell / area.cols)) % every === 0) : cells;
+  return (area.cells = Uint16Array.from(kept));
 }
 
 const keep = (grid, cells) => {
@@ -490,6 +492,9 @@ function scoreAt(picture, x, y, scale, area, set, index) {
  * portrait best, and the grid that passes through these places is kept.
  */
 export function alignGrid(picture, grid, reference, wanted = 8) {
+  return alignOnce(picture, alignOnce(picture, grid, reference, wanted), reference, wanted);
+}
+function alignOnce(picture, grid, reference, wanted) {
   const scale = grid.pitch / CELL, area = AREAS.trainer, set = reference.trainer;
   const anchors = [];
   const candidates = [...grid.tiles].sort((a, b) => b.upper + b.lower - a.upper - a.lower).slice(0, wanted);

@@ -85,7 +85,7 @@ serveJobs(import.meta.url, (job, file) => {
       const { rated, closestTrainer } = ratePairs(scoreTile(shot, t.x, t.y, scale, reference), reference);
       const seen = { t: (r) => r.t ?? (closestTrainer > LIMITS.avatar ? LIMITS.trainer / 2 : 3 * LIMITS.trainer), trainerFits: (r) => (r.t === null ? closestTrainer > LIMITS.avatar : r.t <= LIMITS.trainer) };
       const right = rated.find((r) => r.pair.key === t.tile.pair);
-      const out = { pair: t.tile.pair, place: t.tile.row * 4 + t.tile.col, band: t.tile.band, tab: t.tile.tab, t: right.t, p: right.p, by: {} };
+      const out = { why: [right.t !== null && !(right.t <= LIMITS.trainer) && 'trainer', !(right.p <= LIMITS.pokemon) && 'Pokemon', !right.roleFits && 'role', !right.typeFits && 'type'].filter(Boolean).join(' + ') || 'another pair fits too', pair: t.tile.pair, place: t.tile.row * 4 + t.tile.col, band: t.tile.band, tab: t.tile.tab, t: right.t, p: right.p, by: {} };
       for (const [name, rate] of Object.entries(TECHNIQUES)) {
         let best, bestScore = Infinity, wrongScore = Infinity, fits = 0;
         for (const r of rated) {
@@ -135,6 +135,13 @@ if (isMainThread && process.argv[1].endsWith('robustness.mjs')) {
   const both = noRole.filter((t) => real.has(t.pair));
   console.log(`  right picture, difference: trainer median ${q(noRole.map((t) => t.t), 0.5)}, max ${q(noRole.map((t) => t.t), 1)}; Pokemon median ${q(noRole.map((t) => t.p), 0.5)}, max ${q(noRole.map((t) => t.p), 1)}`);
   console.log(`  the ${both.length} of them also photographed dimmed: trainer ${q(both.map((t) => t.t), 0.5)} against ${q(both.map((t) => real.get(t.pair).t), 0.5)} on the real ones, Pokemon ${q(both.map((t) => t.p), 0.5)} against ${q(both.map((t) => real.get(t.pair).p), 0.5)}`);
+  }
+
+  // What makes the right pair doubtful on very compressed screenshots.
+  if (part === 'reasons') for (const quality of [14, 20, 28]) {
+    const r = await run({ quality }), list = r.flatMap((x) => x.tiles).filter((t) => !twin(t.pair) && !t.by['trainer + Pokemon + role + type'].sure), n = {};
+    for (const t of list) n[t.why] = (n[t.why] ?? 0) + 1;
+    console.log(`JPEG q ${quality}, ${(r.reduce((s, x) => s + x.bytes, 0) / r.length / 1024).toFixed(0)} KB: ${list.length} doubtful`, n);
   }
 
   if (part === 'images') {

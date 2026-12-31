@@ -16,4 +16,5 @@ const gitDir = execFileSync('git', ['rev-parse', '--path-format=absolute', '--gi
 export const PRIVATE = process.env.SCANNER_PRIVATE ?? join(dirname(gitDir), 'private');
 export const CAPTURES = join(PRIVATE, 'captures');
 export const REFERENCE = join(PRIVATE, 'reference');
-export const OUT = join(PRIVATE, 'prototype-identify-pairs');
+export const DATA = process.env.SCANNER_DATA ?? join(PRIVATE, 'issue-11', 'data');
+export const OUT = join(DATA, 'prototype-identify-pairs');

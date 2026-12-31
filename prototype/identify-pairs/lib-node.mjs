@@ -39,7 +39,8 @@ export function isSetupPair(key) {
 }
 
 /** The file made by build-reference.mjs. */
-export const referenceFile = () => readFileSync(REFERENCE_FILE);
+/** SPARSE=1 reads the file that holds every point, the default one point in five. */
+export const referenceFile = () => readFileSync(process.env.SPARSE === '1' ? join(OUT, 'reference-all-points.bin') : REFERENCE_FILE);
 export const writeReferenceFile = (bytes) => writeFileSync(REFERENCE_FILE, bytes);
 
 export function savePng(name, picture) {
