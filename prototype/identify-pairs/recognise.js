@@ -156,7 +156,7 @@ export function prepare(count, size, rgb, opaque) {
   const weights = new Float32Array(count * size * 3); // centred and normalised, so that a sum of products is the score
   const masks = new Float32Array(count * size);
   const used = new Uint16Array(count);
-  const energy = new Float32Array(count);
+  const energy = new Float32Array(count), means = new Float32Array(count);
   for (let index = 0; index < count; index++) {
     const at = index * size;
     let n = 0, sum = 0;
@@ -167,7 +167,7 @@ export function prepare(count, size, rgb, opaque) {
     }
     used[index] = n;
     if (!n) continue;
-    const mean = sum / (n * 3);
+    const mean = (means[index] = sum / (n * 3));
     let e = 0;
     for (let i = at; i < at + size; i++) if (opaque[i]) for (let c = 0; c < 3; c++) e += (rgb[i * 3 + c] - mean) ** 2;
     energy[index] = Math.sqrt(e) || 1;
@@ -177,7 +177,7 @@ export function prepare(count, size, rgb, opaque) {
       for (let c = 0; c < 3; c++) weights[i * 3 + c] = (rgb[i * 3 + c] - mean) / energy[index];
     }
   }
-  return { count, size, weights, masks, used, energy };
+  return { count, size, weights, masks, used, energy, means };
 }
 
 /**
@@ -442,6 +442,7 @@ export function loadReference(buffer) {
     role: header.roles ? set('roles') : null,
     roles: header.roles,
     types: header.types,
+    extra: header.extra ? new Map(header.extra.map((e) => [`${e.pictures[0]},${e.pictures[1]}`, { cells: Uint16Array.from(e.cells), a: e.a, b: e.b }])) : null,
   };
 }
 
@@ -553,13 +554,49 @@ export function scoreTile(picture, x, y, scale, reference) {
  * How far a tile may be from the right picture, in levels from 0 to 255, and how sure the role must be.
  * Set on the setup pairs only: see the measurements.
  */
-export const LIMITS = { trainer: 14, pokemon: 20, role: 0.9, ring: 40, avatar: 20 };
+export const LIMITS = { trainer: 14, pokemon: 20, role: 0.9, ring: 40, avatar: 20, side: 0.3, room: 80, weakRole: 0.6 };
+
+/**
+ * On which side of two pictures a sample is: 0 is the first one itself, 1 the second one. Only what differs between the two
+ * counts, with the brightness and the contrast of the tile matched. `room` tells how much they differ.
+ */
+function sideOf(sample, set, a, b, extra) {
+  const { size, weights, masks, energy } = set, M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], v = [0, 0, 0]; let room = 0;
+  const add = (p, q, seen) => { const r = [p, q - p, 1]; for (let i = 0; i < 3; i++) { v[i] += r[i] * seen; for (let j = 0; j < 3; j++) M[i][j] += r[i] * r[j]; } };
+  for (let i = 0; i < size; i++) if (masks[a * size + i] && masks[b * size + i]) for (let c = 0; c < 3; c++) add(weights[(a * size + i) * 3 + c] * energy[a] + set.means[a], weights[(b * size + i) * 3 + c] * energy[b] + set.means[b], sample[i * 3 + c]);
+  if (extra) for (let i = 0; i < extra.sample.length; i++) add(extra.a[i], extra.b[i], extra.sample[i]);
+  room = Math.sqrt(M[1][1]);
+  const det = (A) => A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]);
+  const with_ = M.map((row, r) => row.map((x, c) => (c === 1 ? v[r] : x)));
+  return { side: det(with_) / det(M), room };
+}
+
+/**
+ * Several pairs fit a tile: they are compared with each other, two by two. The one that wins against all the others is
+ * kept, when it wins clearly. `more` samples the points added where two pictures look alike.
+ */
+function settleBetween(fits, scores, reference, more) {
+  const against = (r, o) => {
+    const found = [];
+    if (r.look >= 0 && o.look >= 0 && r.look !== o.look) found.push(sideOf(scores.trainer.sample, reference.trainer, r.look, o.look, more?.(r.look, o.look)));
+    if (r.picture !== o.picture && r.frame === 'circle' && o.frame === 'circle') found.push(sideOf(scores.circle.sample, reference.circle, r.picture, o.picture));
+    return found.sort((p, q) => q.room - p.room)[0] ?? { side: 0.5, room: 0 }; // what differs most decides
+  };
+  for (const r of fits) { const all = fits.filter((o) => o !== r).map((o) => against(r, o)); if (all.every((x) => x.side < LIMITS.side && x.room >= LIMITS.room)) return { winner: r, direct: all.map((x) => x.side) }; }
+  return null;
+}
+
+/**
+ * The role that the icon shows. On a compressed picture it is less clear, and the closest one is still used: it can only
+ * remove pairs, and the pictures of the trainer and of the Pokemon have to fit as well. `hideRole` is for the tests.
+ */
+const seenRole = (role, index, reference) => (reference.hideRole ? '*' : role.scores[index] >= LIMITS.weakRole ? reference.roles[index] : null);
 
 /** Rates every pair of the list against one tile. */
 export function ratePairs(scores, reference) {
   const { trainer, circle, pentagon, role, ring } = scores;
   const roleIndex = argMax(role.scores);
-  const roleSeen = role.scores[roleIndex] >= LIMITS.role ? reference.roles[roleIndex] : null;
+  const roleSeen = seenRole(role, roleIndex, reference);
   // Ring colours are close for some types, so the type is only checked against the pair, never read on its own.
   const typeGap = {};
   for (const type in reference.types) typeGap[type] = Math.hypot(...reference.types[type].map((v, c) => v - ring[c]));
@@ -577,7 +614,7 @@ export function ratePairs(scores, reference) {
     }
     return {
       pair, t, p, look, picture, frame,
-      roleFits: roleSeen === pair.role,
+      roleFits: roleSeen === '*' || roleSeen === pair.role,
       // The five-sided frame has no ring at the places that are read.
       typeFits: frame === 'pentagon' || typeGap[pair.type] <= LIMITS.ring,
     };
@@ -590,7 +627,7 @@ export function ratePairs(scores, reference) {
  * close to the tile, and the tile shows its role and its type.
  * The Player's avatar is in no picture, so a Player pair fits when no trainer does. `checkAvatar` confirms it later.
  */
-export function decide(scores, reference) {
+export function decide(scores, reference, more) {
   const { rated, roleSeen, closestTrainer } = ratePairs(scores, reference);
   const fits = [], near = [];
   for (const r of rated) {
@@ -601,6 +638,8 @@ export function decide(scores, reference) {
     near.push(r);
   }
   near.sort((a, b) => a.distance - b.distance);
+  const settled = fits.length > 1 && !fits.some((r) => r.t === null) ? settleBetween(fits, scores, reference, more) : null;
+  if (settled) fits.splice(0, fits.length, settled.winner);
   const best = fits.length === 1 ? fits[0] : near[0];
   const reasons = [];
   if (!fits.length) {
@@ -610,7 +649,7 @@ export function decide(scores, reference) {
     if (!best.roleFits) reasons.push('role');
     if (!best.typeFits) reasons.push('type');
   } else if (fits.length > 1) reasons.push('several pairs fit');
-  return { pair: best.pair, sure: fits.length === 1, reasons, best, second: near.find((r) => r !== best), fits: fits.map((f) => f.pair.key), roleSeen, closestTrainer };
+  return { direct: settled?.direct, pair: best.pair, sure: fits.length === 1, reasons, best, second: near.find((r) => r !== best), fits: fits.map((f) => f.pair.key), roleSeen, closestTrainer };
 }
 
 /**
@@ -623,10 +662,15 @@ export function readTile(picture, x, y, scale, reference) {
     const gaps = new Float32Array(set.count), sample = sampleTile(picture, x, y, scale, area);
     return { scores: correlate(sample, set, undefined, gaps, only), gaps, sample };
   };
+  // The points added for two pictures that look alike: their cells of the same grid, and the colours of each one.
+  const more = reference.extra && ((a, b) => {
+    const e = reference.extra.get(`${Math.min(a, b)},${Math.max(a, b)}`);
+    return e && { sample: sampleTile(picture, x, y, scale, { ...AREAS.trainer, cells: e.cells }), a: a < b ? e.a : e.b, b: a < b ? e.b : e.a };
+  });
   const { pentagonOf } = reference, role = at(AREAS.role, reference.role), ring = ringColour(picture, x, y, scale);
-  const roleIndex = argMax(role.scores), roleSeen = role.scores[roleIndex] >= LIMITS.role ? reference.roles[roleIndex] : null;
+  const roleIndex = argMax(role.scores), roleSeen = seenRole(role, roleIndex, reference);
   const typeFits = (type) => Math.hypot(...reference.types[type].map((v, c) => v - ring[c])) <= LIMITS.ring;
-  const possible = reference.pairs.filter((p) => p.role === roleSeen && (typeFits(p.type) || p.pokemon.some((i) => pentagonOf.has(i))));
+  const possible = reference.pairs.filter((p) => (roleSeen === '*' || p.role === roleSeen) && (typeFits(p.type) || p.pokemon.some((i) => pentagonOf.has(i))));
   const pictures = possible.flatMap((p) => p.pokemon);
   const circle = at(AREAS.circle, reference.circle, pictures);
   const pentagon = at(AREAS.pentagon, reference.pentagon, pictures.filter((i) => pentagonOf.has(i)).map((i) => pentagonOf.get(i)));
@@ -635,11 +679,11 @@ export function readTile(picture, x, y, scale, reference) {
     // The Player's avatar is in no picture: the whole list must tell that no trainer fits.
     const looks = pairs.every((p) => p.looks.length) ? pairs.flatMap((p) => p.looks) : undefined;
     const trainer = at(AREAS.trainer, reference.trainer, looks);
-    const read = decide({ trainer, circle, pentagon, role, ring }, { ...reference, pairs });
+    const read = decide({ trainer, circle, pentagon, role, ring }, { ...reference, pairs }, more);
     if (read.sure) return { ...read, portrait: trainer.sample, compared: possible.length };
   }
   const scores = scoreTile(picture, x, y, scale, reference);
-  return { ...decide(scores, reference), portrait: scores.trainer.sample, compared: reference.pairs.length };
+  return { ...decide(scores, reference, more), portrait: scores.trainer.sample, compared: reference.pairs.length };
 }
 
 // ---------------------------------------------------------------- Checking the tiles of a scan against each other

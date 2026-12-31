@@ -19,6 +19,9 @@ export function readScreenshot(picture, reference, known, lap = () => {}) {
   lap('pairs');
   const tiles = whole.map(({ row, col, x, y }, i) => ({ row, col, x, y, read: pairs[i], progress: readProgress(picture, x, y, scale, font, screen.tab.value) }));
   lap('progress');
+  // Taken before the game had loaded its drawings, or not the screen of the pairs at all: the scanner says so instead of asking about each tile.
+  const unclear = pairs.filter((p) => p.reasons.includes('trainer') || p.reasons.includes('Pokemon')).length;
+  if (unclear * 2 > pairs.length) screen.missing.push('pictures');
   return { width: picture.width, height: picture.height, pitch: grid.pitch, left: grid.left, top: grid.top, anchors: grid.anchors.length, font: font.name, screen, tiles };
 }
 
