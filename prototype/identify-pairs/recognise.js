@@ -554,7 +554,7 @@ export function scoreTile(picture, x, y, scale, reference) {
  * How far a tile may be from the right picture, in levels from 0 to 255, and how sure the role must be.
  * Set on the setup pairs only: see the measurements.
  */
-export const LIMITS = { trainer: 14, pokemon: 20, role: 0.9, ring: 40, avatar: 20, side: 0.3, room: 80, weakRole: 0.6 };
+export const LIMITS = { trainer: +(globalThis.process?.env.LT ?? 14), pokemon: +(globalThis.process?.env.LP ?? 20), role: 0.9, ring: 40, avatar: 20, side: 0.3, room: 80, weakRole: 0.6 };
 
 /**
  * On which side of two pictures a sample is: 0 is the first one itself, 1 the second one. Only what differs between the two

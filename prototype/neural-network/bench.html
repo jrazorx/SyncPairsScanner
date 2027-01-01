@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>running</title>
+<h1>PROTOTYPE: time of each technique</h1><pre id="out" style="white-space:pre-wrap">Running…</pre>
+<script type="module">
+import { AREAS, CELL, PLACES, loadReference, readTile, sampleGrid } from './identify-pairs/recognise.js';
+import { loadMarks } from './read-progress/progress.js'; import { readScreenshot } from './read-progress/scan.js'; import { run } from './neural-network/small.js';
+const asked = new URLSearchParams(location.search), which = asked.get('which') ?? 'points', say = (t) => (document.getElementById('out').textContent += '\n' + t);
+const get = (f) => fetch(f).then((r) => r.arrayBuffer()), median = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
+const pause = () => new Promise((r) => setTimeout(r, 20));
+const awake = await navigator.wakeLock?.request('screen').catch(() => null);
+const reference = loadReference(await get('reference.bin')), known = loadMarks(await (await fetch('marks.json')).text()), image = await createImageBitmap(await (await fetch('screen.png')).blob());
+const canvas = new OffscreenCanvas(image.width, image.height), g = canvas.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0); const picture = g.getImageData(0, 0, image.width, image.height);
+const shot = readScreenshot(picture, reference, known), tiles = shot.tiles, scale = shot.pitch / CELL, report = { which, browser: navigator.userAgent, cores: navigator.hardwareConcurrency, tiles: tiles.length, isolated: crossOriginIsolated };
+const cut = (t, name, n) => { const p = PLACES[name], rgb = new Float32Array(n * n * 3), x = new Float32Array(n * n * 3); sampleGrid(picture, t.x + p.dx * scale, t.y + p.dy * scale, p.side * scale, p.side * scale, n, n, rgb); let s = 0, q = 0; for (const v of rgb) { s += v; q += v * v; } const mean = s / rgb.length, dev = Math.sqrt(q / rgb.length - mean * mean); for (let i = 0; i < n * n; i++) for (let c = 0; c < 3; c++) x[c * n * n + i] = (rgb[i * 3 + c] - mean) / dev; return x; };
+const closest = (z, list, n) => { let best = -1, top = -9; for (let i = 0; i < list.length / n; i++) { let d = 0; for (let k = 0; k < n; k++) d += z[k] * list[i * n + k]; if (d > top) { top = d; best = i; } } return best; };
+const timed = async (rounds, work) => { const times = []; for (let i = 0; i < rounds; i++) { const t = performance.now(); await work(); times.push((performance.now() - t) / tiles.length); await pause(); } report.first = times[0]; report.perTile = median(times.slice(1)); };
+const cutting = async (n, m) => { const times = []; for (let i = 0; i < 8; i++) { const t = performance.now(); tiles.forEach((t) => { cut(t, 'trainer', n); cut(t, 'circle', m); }); times.push((performance.now() - t) / tiles.length); await pause(); } report.cut = median(times); };
+try {
+  if (which === 'points') await timed(20, () => tiles.forEach((t) => readTile(picture, t.x, t.y, scale, reference)));
+  else if (which === 'small') {
+    const nets = await (await fetch('small.json')).json(); for (const n of Object.values(nets)) { for (const l of n.layers) { l.weights = Float32Array.from(l.weights); l.bias = Float32Array.from(l.bias); } n.head.weights = Float32Array.from(n.head.weights); }
+    await cutting(64, 48); const lists = { trainer: new Float32Array(1432 * 64), circle: new Float32Array(565 * 64) };
+    await timed(20, () => tiles.forEach((t) => { for (const [name, n] of [['trainer', 64], ['circle', 48]]) closest(run(nets[name], cut(t, name, n)), lists[name], 64); }));
+  } else {
+    const ort = await import('./ort/ort.wasm.min.mjs'); ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = new URL('./ort/', location.href).href; const side = +which.split('-')[1], start = performance.now();
+    const session = await ort.InferenceSession.create(`${which}.onnx`, { executionProviders: ['wasm'] }); report.start = performance.now() - start; let size; await cutting(side, side);
+    await timed(asked.get('rounds') ?? 8, async () => { for (const name of ['trainer', 'circle']) { const x = new Float32Array(24 * 3 * side * side); tiles.slice(0, 24).forEach((t, i) => x.set(cut(t, name, side), i * 3 * side * side)); const { z } = await session.run({ x: new ort.Tensor('float32', x, [24, 3, side, side]) }); size = z.dims[1]; const list = new Float32Array((name === 'trainer' ? 1432 : 565) * size); for (let i = 0; i < 24; i++) closest(z.data.subarray(i * size, (i + 1) * size), list, size); } }); report.size = size;
+  }
+  report.memory = performance.measureUserAgentSpecificMemory ? await Promise.race([performance.measureUserAgentSpecificMemory().then((m) => m.bytes), new Promise((r) => setTimeout(r, 40000, null))]) : null;
+} catch (e) { report.error = String(e?.stack ?? e); }
+awake?.release(); say(JSON.stringify(report, null, 1)); await fetch('report', { method: 'POST', body: JSON.stringify(report) }); document.title = 'done';
+</script>
