@@ -96,6 +96,14 @@ _Avoid_: Detection, match, result
 A reading the scanner is not sure of, that another reading contradicts, or that shows something impossible in the game. The player is asked to check it.
 _Avoid_: Error, low confidence
 
+**Misreading**:
+A reading that is wrong: the tile shows another sync pair, or another progress. It can be doubtful or not.
+_Avoid_: Error, bug, doubtful reading (that one is often right)
+
+**Report**:
+What a player sends so that the scanner can be corrected, with their screenshots: a misreading, a reading that is right but doubtful, or a screenshot that could not be read.
+_Avoid_: Feedback, follow-up list (that one is for the player)
+
 **Missing pair**:
 A sync pair that the game counts, but that no screenshot shows whole. The scanner knows how many there are and where in the list, not which ones.
 _Avoid_: Unseen pair (that one is known by its name), not owned
