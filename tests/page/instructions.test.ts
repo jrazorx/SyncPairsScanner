@@ -36,10 +36,13 @@ const stopAt = (page: Page, moment: number) => page.evaluate((moment) => {
   }
 }, moment);
 
-/** From when to when an animation shows each of these words, in seconds from the start of its loop. */
+/** Stops an animation, and says from when to when it shows each of these words, in seconds from the start of its loop. */
 function whenShown(animation: Locator, ...words: string[]): Promise<{ from: number; to: number }[]> {
   return animation.evaluate((sketch, words) => {
     const all = sketch.getAnimations({ subtree: true }), loop = Number(all[0].effect!.getComputedTiming().duration);
+    // Stopped first: what a running one shows is not always that of the moment set here. WebKit on Linux adds the time that
+    // went by since, and in a page open for long, a rounding can make it fall just before a limit.
+    for (const animation of all) animation.pause();
     const seen = (part: Element): number => Number(getComputedStyle(part).opacity) * (part === sketch ? 1 : seen(part.parentElement!));
     const moments = Array.from({ length: loop / 50 }, (_, i) => i * 50);
     return words.map((words) => {
