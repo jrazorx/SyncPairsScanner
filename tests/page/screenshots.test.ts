@@ -75,6 +75,18 @@ for (const path of ['/', '/no-canvas']) {
   });
 }
 
+test('a file that gave nothing is named above the instructions, and below them once a screenshot was read', async ({ page }) => {
+  const named = page.getByText('broken.png could not be opened.'), instructions = page.getByText('How to take them');
+  const height = async (shown: Locator) => (await shown.boundingBox())!.y;
+  await page.goto('/');
+  await pick(page, { 'broken.png': Buffer.from('not a picture') });
+  await expect(named).toBeVisible();
+  expect(await height(named)).toBeLessThan(await height(instructions));
+  await pick(page, { 'wide.png': screenshots['wide.png'] });
+  await expect(page.getByRole('listitem').filter({ hasText: 'wide.png' })).toBeVisible();
+  expect(await height(named)).toBeGreaterThan(await height(instructions));
+});
+
 test('a picture without any tile says so', async ({ page }) => {
   await page.goto('/');
   await pick(page, { 'menu.png': drawScreenshot({ shape: 'phone', width: 720, pairs: 0 }), ...screenshots });

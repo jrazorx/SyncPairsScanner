@@ -9,13 +9,19 @@
   const screenshots = $derived(state.scan.screenshots);
 </script>
 
-<section>
-  <h2>{words.title}</h2>
-  <button type="button" onclick={choose}>{screenshots.length ? words.add : words.choose}</button>
-  <Instructions />
+{#snippet setAside()}
   {#each state.scan.setAside as { id, file, reason } (id)}
     <p>{words.setAside[reason](file)}</p>
   {/each}
+{/snippet}
+
+<section>
+  <h2>{words.title}</h2>
+  <button type="button" onclick={choose}>{screenshots.length ? words.add : words.choose}</button>
+  <!-- As long as the instructions are open, what stands below them is far out of sight. -->
+  {#if !screenshots.length}{@render setAside()}{/if}
+  <Instructions />
+  {#if screenshots.length}{@render setAside()}{/if}
   <ul>
     {#each screenshots as { id, file, reading } (id)}
       <li>
