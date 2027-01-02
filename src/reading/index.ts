@@ -60,8 +60,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const first = new Reader();
   free.push(first);
-  // One core is left to the page. When the page has to open the pictures itself, it opens one at a time.
-  most = await first.opens.catch(() => false) ? Math.max(1, Math.min(4, navigator.hardwareConcurrency - 1)) : 1;
+  // One core is left to the page, and a browser may not say how many there are. When the page has to open the pictures
+  // itself, it opens one at a time.
+  most = await first.opens.catch(() => false) && Math.min(4, navigator.hardwareConcurrency - 1) || 1;
   shareOut();
 });
 

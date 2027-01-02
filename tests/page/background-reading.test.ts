@@ -49,7 +49,7 @@ for (const path of ['/', '/no-canvas']) {
 }
 
 /** Opens the page on a device with this number of cores. */
-async function openWithCores(page: Page, cores: number, path = '/'): Promise<void> {
+async function openWithCores(page: Page, cores: number | undefined, path = '/'): Promise<void> {
   await page.addInitScript((cores) => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => cores }), cores);
   await page.goto(path);
 }
@@ -95,7 +95,7 @@ test('more screenshots can be added while the first ones are read', async ({ pag
   await expect(page.getByText(/^Reading/)).toHaveCount(0);
 });
 
-for (const [cores, most] of [[1, 1], [2, 1], [4, 3], [5, 4], [16, 4]] as const) {
+for (const [cores, most] of [[undefined, 1], [1, 1], [2, 1], [4, 3], [5, 4], [16, 4]] as const) {
   test(`a device with this number of cores reads with this number of Workers: ${cores}, ${most}`, async ({ page }) => {
     await openWithCores(page, cores);
     await pick(page, screenshots(12));
