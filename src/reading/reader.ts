@@ -2,12 +2,12 @@
 // of the built file, and the page starts it from there.
 import { readScreenshot } from '../engine/index.ts';
 import type { Answer, Question } from './messages.ts';
-import { drawStrip, JPEG } from './strip.ts';
+import { cutStrip, freeCanvas } from './strip.ts';
 
 // TypeScript only knows the `self` of a page.
 const port = self as unknown as {
   onmessage: (event: MessageEvent<Question>) => void;
-  postMessage(answer: Answer): void;
+  postMessage(answer: Answer, give: Transferable[]): void;
 };
 
 /** One canvas for every screenshot. Before iOS 16.4, a Worker has none. */
@@ -16,7 +16,9 @@ let reference: { outline: number[] };
 
 port.onmessage = ({ data: question }) => {
   // The page never hears of an error in a promise, and would wait for ever. Reported like this, it does.
-  void answer(question).then((found) => port.postMessage(found)).catch((error) => reportError(error));
+  void answer(question)
+    .then((found) => port.postMessage(found, 'strip' in found && found.strip ? [found.strip] : []))
+    .catch((error) => reportError(error));
 };
 
 async function answer(question: Question): Promise<Answer> {
@@ -35,9 +37,7 @@ async function read(file: File, pen: OffscreenCanvasRenderingContext2D): Promise
   pen.drawImage(bitmap, 0, 0);
   bitmap.close();
   const reading = readScreenshot(pen.getImageData(0, 0, canvas.width, canvas.height), reference);
-  if (!reading.tiles.length) return { reading };
-
-  const strip = new OffscreenCanvas(1, 1);
-  drawStrip(strip, canvas, reading);
-  return { reading, strip: await strip.convertToBlob(JPEG) };
+  const strip = reading.tiles.length ? await cutStrip(new OffscreenCanvas(1, 1), canvas, reading) : undefined;
+  freeCanvas(canvas);
+  return { reading, strip };
 }

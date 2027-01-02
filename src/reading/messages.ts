@@ -12,7 +12,7 @@ export type Answer =
   /** To the reference data: whether the reader can open files. Without a canvas, it cannot. */
   | { opens: boolean }
   /** `strip` shows the tiles. It is missing when there is none, and when the page has opened the file itself. */
-  | { reading: ScreenshotReading; strip?: Blob }
+  | { reading: ScreenshotReading; strip?: ArrayBuffer }
   | { problem: Problem };
 
 /** Why a file gives no reading: the browser does not open it, or something unexpected happened on the way. */

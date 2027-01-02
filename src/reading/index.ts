@@ -2,7 +2,7 @@
 // several readers, each one in a Worker of its own.
 import type { ScreenshotReading } from '../engine/index.ts';
 import type { Answer, Problem, Question } from './messages.ts';
-import { drawStrip, JPEG } from './strip.ts';
+import { cutStrip, freeCanvas } from './strip.ts';
 
 export type { Problem };
 
@@ -15,7 +15,8 @@ declare global {
   }
 }
 
-export type FileReading = { reading: ScreenshotReading; strip?: Blob } | { problem: Problem };
+/** Plain data and bytes, which can be kept on the device. `strip` is a JPEG of the tiles, missing when there is none. */
+export type FileReading = { reading: ScreenshotReading; strip?: ArrayBuffer } | { problem: Problem };
 
 /** Where a Worker finds the reader. */
 let address: string;
@@ -93,13 +94,9 @@ class Reader {
       pen.drawImage(image, 0, 0);
       const { width, height, data } = pen.getImageData(0, 0, canvas.width, canvas.height);
       const { reading } = await this.#ask({ picture: { width, height, data } }, [data.buffer]) as { reading: ScreenshotReading };
-      if (!reading.tiles.length) return { reading };
-
-      const strip = document.createElement('canvas');
-      drawStrip(strip, canvas, reading);
-      return { reading, strip: await new Promise((cut) => strip.toBlob((blob) => cut(blob!), JPEG.type, JPEG.quality)) };
+      return reading.tiles.length ? { reading, strip: await cutStrip(document.createElement('canvas'), canvas, reading) } : { reading };
     } finally {
-      canvas.width = canvas.height = 0; // Safari would keep its memory for a while
+      freeCanvas(canvas);
       URL.revokeObjectURL(address);
     }
   }

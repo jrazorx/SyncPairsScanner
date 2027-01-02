@@ -39,7 +39,7 @@ class State {
       return;
     }
     const { reading, strip } = found;
-    if (strip) this.strips = { ...this.strips, [id]: URL.createObjectURL(strip) };
+    if (strip) this.strips = { ...this.strips, [id]: URL.createObjectURL(new Blob([strip], { type: 'image/jpeg' })) };
     this.scan = { ...this.scan, screenshots: put({ id, file, reading }, this.scan.screenshots) };
   }
 }

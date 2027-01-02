@@ -33,18 +33,20 @@ async function writeDownCounter(page: Page): Promise<() => Promise<string[]>> {
   return () => said.jsonValue();
 }
 
-test('46 screenshots picked at once are all read, while a counter goes up', async ({ page }) => {
-  await page.goto('/');
-  const said = await writeDownCounter(page), picked = screenshots(46);
-  await pick(page, picked);
-  await expectAll(page, picked);
+for (const path of ['/', '/no-canvas']) {
+  test(`46 screenshots picked at once are all read, while a counter goes up, at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    const said = await writeDownCounter(page), picked = screenshots(46);
+    await pick(page, picked);
+    await expectAll(page, picked);
 
-  const counter = await said(), steps = counter.map((text) => Number(text.split(' ')[1]));
-  expect(counter[0]).toBe('Reading 1 of 46');
-  expect(counter.at(-1)).toBe('Reading 46 of 46');
-  expect(steps).toEqual([...new Set(steps)].sort((a, b) => a - b));
-  await expect(page.getByText(/^Reading/)).toHaveCount(0);
-});
+    const counter = await said(), steps = counter.map((text) => Number(text.split(' ')[1]));
+    expect(counter[0]).toBe('Reading 1 of 46');
+    expect(counter.at(-1)).toBe('Reading 46 of 46');
+    expect(steps).toEqual([...new Set(steps)].sort((a, b) => a - b));
+    await expect(page.getByText(/^Reading/)).toHaveCount(0);
+  });
+}
 
 /** Opens the page on a device with this number of cores. */
 async function openWithCores(page: Page, cores: number, path = '/'): Promise<void> {
@@ -148,3 +150,35 @@ test('when the reader cannot start, every screenshot is named, and the page wait
   await expect(page.getByRole('listitem')).toHaveCount(0);
   complaints.length = 0;
 });
+
+/** Runs on the page or in a Worker: keeps every canvas on which a picture is drawn. */
+function keepCanvases(): void {
+  const kept = new Set<HTMLCanvasElement | OffscreenCanvas>();
+  Object.assign(globalThis, { kept });
+  for (const name of ['CanvasRenderingContext2D', 'OffscreenCanvasRenderingContext2D'] as const) {
+    if (!(name in globalThis)) continue;
+    const { prototype } = globalThis[name], draw = prototype.drawImage;
+    prototype.drawImage = function (this: CanvasRenderingContext2D, ...given: unknown[]) {
+      kept.add(this.canvas);
+      (draw as (...given: unknown[]) => void).apply(this, given);
+    };
+  }
+}
+
+/** Runs where `keepCanvases` ran: the size of each one. */
+const sizes = () => [...(globalThis as unknown as { kept: Set<HTMLCanvasElement> }).kept].map(({ width, height }) => [width, height]);
+
+for (const path of ['/', '/no-canvas']) {
+  test(`once screenshots are read, no canvas keeps its memory, at ${path}`, async ({ page }) => {
+    await page.addInitScript(keepCanvases);
+    await openWithCores(page, 2, path);
+    await expect.poll(() => page.workers().length).toBe(1);
+    const [worker] = page.workers();
+    await worker.evaluate(keepCanvases);
+    await pick(page, screenshots(3));
+    await expectAll(page, screenshots(3));
+    const left = [...await page.evaluate(sizes), ...await worker.evaluate(sizes)];
+    expect(left.length).toBeGreaterThan(0);
+    expect(left.filter(([width, height]) => width || height)).toEqual([]);
+  });
+}
