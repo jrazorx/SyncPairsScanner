@@ -9,7 +9,8 @@
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json",
-    "test": "vitest run --project engine --project update"
+    "test": "vitest run --project engine --project update",
+    "data": "node scripts/data.ts"
   },
   "dependencies": {
     "svelte": "5.63.0"
