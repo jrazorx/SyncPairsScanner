@@ -3,6 +3,9 @@
 //
 //   --copy <folder>   Reads the copies of the sources that this folder holds, after filling it the first time. Without it,
 //                     they go to a temporary folder, which is removed.
+//
+// It refuses that many pairs disappear, or lose something, at once. When they really did, remove `data/pairs.json` first:
+// nothing is compared without the files of the run before.
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

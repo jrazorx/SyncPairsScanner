@@ -17,7 +17,8 @@ const safe = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.symlinks=false', '-c
 /** Downloads the files of a source into a new folder, and gives the commit that they come from. A failure leaves no folder. */
 export async function download({ name, repository, files }: Source, folder: string): Promise<string> {
   const git = async (args: string[], input = '') => {
-    const running = promisify(execFile)('git', [...safe, ...args], { cwd: folder, env });
+    // Windows would first look for git itself in the folder that it runs from, so it never runs from the downloaded one.
+    const running = promisify(execFile)('git', ['-C', folder, ...safe, ...args], { env });
     running.child.stdin?.end(input);
     return (await running).stdout.trim();
   };
