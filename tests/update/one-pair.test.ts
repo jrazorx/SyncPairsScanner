@@ -70,7 +70,8 @@ test.for([
 test.for([
   // It happened in October 2025, for a month: a number of four digits that starts with 0.
   ['is not written as the others', '0001|0901', ['10100000000'], 'SyncPairsTracker gives it an odd number, 0001|0901.'],
-  ['is also that of another pair', '002|0902', ['10100000000', '10200000000'], 'SyncPairsTracker gives the number 002|0902 to another pair too.'],
+  ['is also that of another pair', '002|0902', ['10100000000', '10200000000'],
+    'SyncPairsTracker gives the number 002|0902 to another pair too.'],
 ] as const)("its number on SyncPairsTracker %s", ([, number, ids, text]) => {
   const { data, problems } = run(copies([{ ...ada, number }, otto]));
 
@@ -86,7 +87,8 @@ test('when the sources disagree, the game wins, save for EX that only SyncPairsT
     { ...otto, role: 'Support', ex: false },
   ]);
   mistake(sources, 0, {
-    syncPairRole: 'Sprint', syncPairRoleEX: '', pokemonType: 'Bug', syncPairRarity: '5', syncPairSuperawakening: false, syncPairEXPose: false,
+    syncPairRole: 'Sprint', syncPairRoleEX: '', pokemonType: 'Bug', syncPairRarity: '5', syncPairSuperawakening: false,
+    syncPairEXPose: false,
   });
   mistake(sources, 1, { syncPairRoleEX: 'Field' });
   const { data, problems } = run(sources);
@@ -113,7 +115,7 @@ test('when the sources disagree, the game wins, save for EX that only SyncPairsT
   expect(data.tracker.pairs[0].superawakening).toBeUndefined();
 });
 
-test('an outfit that only one of the sources knows is a disagreement, when SyncPairsTracker says that the pair can reach EX', () => {
+test('an outfit that only one source knows is a disagreement, when SyncPairsTracker says that the pair can reach EX', () => {
   const without = pair({ id: '10300000000', ex: false, exOutfit: 'ch0103_05_trainer' });
   const sources = copies([{ ...ada, exOutfit: 'ch0101_05_ada' }, otto, without]);
   mistake(sources, 0, { syncPairEXColor: false });
@@ -123,11 +125,13 @@ test('an outfit that only one of the sources knows is a disagreement, when SyncP
   expect(problems).toEqual([
     {
       key: 'disagreement:10100000000',
-      text: 'Ada (Summer 2031) & Mossling: the sources disagree. The game says an outfit for EX, and SyncPairsTracker says no outfit for EX.',
+      text: 'Ada (Summer 2031) & Mossling: the sources disagree. '
+        + 'The game says an outfit for EX, and SyncPairsTracker says no outfit for EX.',
     },
     {
       key: 'disagreement:10200000000',
-      text: 'Otto & Cinderpup: the sources disagree. The game says no outfit for EX, and SyncPairsTracker says an outfit for EX.',
+      text: 'Otto & Cinderpup: the sources disagree. '
+        + 'The game says no outfit for EX, and SyncPairsTracker says an outfit for EX.',
     },
   ]);
   expect(data.pairs.map((p) => p.looks.length)).toEqual([3, 2, 1]);

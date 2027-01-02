@@ -112,7 +112,7 @@ test("a Player's pair says so, and has no look: its trainer is the player's own 
   expect(coloursOf(pokemon, player.stages)).toEqual([[10, 250, 10]]);
 });
 
-test('the game has one pair for each colour of Alcremie, and SyncPairsTracker lists one of them twice: both get every colour', () => {
+test('the game has a pair for each colour of Alcremie, SyncPairsTracker lists one of them twice: both get every colour', () => {
   const pictures = {
     pm0869_18_cake: plain([250, 150, 200]), pm0869_12_cake: plain([80, 80, 250]), pm0869_17_cake: plain([250, 30, 30]),
   };

@@ -19,7 +19,8 @@ test('the same sources give the same files, byte for byte, and no pair has chang
 
 test('the pairs that are new or that changed are named, so that they can be checked again', () => {
   const mona = pair({ id: '10400000000' }), nils = pair({ id: '10500000000' });
-  const { changed } = run(copies([mona, ada, { ...otto, superawakening: true }, iris, nils], { pictures: { ch0101_00_ada_expose: plain([9, 200, 90]) } }), before.files);
+  const pictures = { ch0101_00_ada_expose: plain([9, 200, 90]) };
+  const { changed } = run(copies([mona, ada, { ...otto, superawakening: true }, iris, nils], { pictures }), before.files);
   expect(changed).toEqual(['10400000000', '10100000000', '10200000000', '10500000000']);
 });
 

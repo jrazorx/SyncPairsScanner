@@ -11,10 +11,12 @@ const readJson = (folder: string, name: string) => JSON.parse(readFileSync(join(
 /** The files that the update job writes, or nothing when they are not all there. */
 export function readMadeFiles(folder: string): MadeFiles | undefined {
   if (!['pairs.json', 'points.bin', 'tracker.json'].every((name) => existsSync(join(folder, name)))) return undefined;
-  return { pairs: readJson(folder, 'pairs'), points: readFileSync(join(folder, 'points.bin')), tracker: readJson(folder, 'tracker') };
+  const points = readFileSync(join(folder, 'points.bin'));
+  return { pairs: readJson(folder, 'pairs'), points, tracker: readJson(folder, 'tracker') };
 }
 
-export const readMadeOnce = (folder: string): MadeOnce => ({ outline: readJson(folder, 'outline'), marks: readJson(folder, 'marks') });
+export const readMadeOnce = (folder: string): MadeOnce =>
+  ({ outline: readJson(folder, 'outline'), marks: readJson(folder, 'marks') });
 
 export function writeMadeFiles(folder: string, { pairs, points, tracker }: MadeFiles): void {
   writeFileSync(join(folder, 'pairs.json'), write(pairs));

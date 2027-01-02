@@ -9,12 +9,18 @@ const grey = (...brighter: [left: number, top: number, right: number, bottom: nu
 });
 
 /** Two pairs with the same Pokémon, so that only their trainers can tell them apart. */
-const ada = pair({ id: '10100000000', trainer: 'Ada', pokemon: 'Mossling', ex: false, actor: 'ch0101_00_ada', stages: ['pm0901_00_moss'] });
-const bea = pair({ ...ada, id: '10200000000', number: '002|0901', trainer: 'Bea', actor: 'ch0102_00_bea', released: 1_950_000_000 });
+const ada = pair({
+  id: '10100000000', trainer: 'Ada', pokemon: 'Mossling', ex: false, actor: 'ch0101_00_ada', stages: ['pm0901_00_moss'],
+});
+const bea = pair({
+  ...ada, id: '10200000000', number: '002|0901', trainer: 'Bea', actor: 'ch0102_00_bea', released: 1_950_000_000,
+});
 
 test('two trainers that only differ between the points get more points, where they differ most, until it is enough', () => {
   // Each place covers one cell that no point sees: row 12 and column 9, row 16 and column 12, row 8 and column 15.
-  const pictures = { ch0101_00_ada: grey(), ch0102_00_bea: grey([43, 67, 46, 71, 40], [54, 82, 57, 85, 30], [64, 53, 68, 57, 20]) };
+  const pictures = {
+    ch0101_00_ada: grey(), ch0102_00_bea: grey([43, 67, 46, 71, 40], [54, 82, 57, 85, 30], [64, 53, 68, 57, 20]),
+  };
   const { added, alike, pairs } = dataFrom(copies([ada, bea], { pictures }));
 
   expect(added).toEqual([{
@@ -28,7 +34,9 @@ test('two trainers that only differ between the points get more points, where th
 test.for([
   ['they have the same pictures', { ch0101_00_ada: grey(), ch0102_00_bea: grey() }],
   ['twelve more points would not be enough', { ch0101_00_ada: grey(), ch0102_00_bea: grey([0, 0, 127, 127, 3]) }],
-  ['only their Pokémon differ, and too little', { ch0101_00_ada: grey(), ch0102_00_bea: grey(), pm0901_01_moss: grey([0, 0, 127, 127, 8]), pm0901_00_moss: grey() }],
+  ['only their Pokémon differ, and too little', {
+    ch0101_00_ada: grey(), ch0102_00_bea: grey(), pm0901_00_moss: grey(), pm0901_01_moss: grey([0, 0, 127, 127, 8]),
+  }],
 ] as const)('nothing tells two pairs apart, so they are named and the last one is a problem: %s', ([, pictures]) => {
   const stages = 'pm0901_01_moss' in pictures ? ['pm0901_01_moss'] : bea.stages;
   const { data, problems } = run(copies([ada, { ...bea, stages }], { pictures }));
@@ -51,7 +59,10 @@ test('the two Player & Alcremie are named, and nothing is wrong: the game itself
 });
 
 test('another pair that nothing tells apart from them is a problem', () => {
-  const older = pair({ ...alcremies[0], id: '18000010000', number: '001|0869|3', stars: 3, forms: undefined, stages: ['pm0869_12_cake'], released: 1_600_000_000 });
+  const older = pair({
+    ...alcremies[0], id: '18000010000', number: '001|0869|3', stars: 3, forms: undefined, stages: ['pm0869_12_cake'],
+    released: 1_600_000_000,
+  });
   expect(run(copies([...alcremies, older])).problems).toEqual(['18000020981|2', '18000020981'].map((id) => (
     { key: `alike:${id}`, text: 'Player & Alcremie: nothing tells it apart from Player & Alcremie.' }
   )));

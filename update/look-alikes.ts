@@ -61,7 +61,8 @@ export function compareAll(
 /** The points where two trainers differ most, as few as it takes. Nothing when even the most would not be enough. */
 function addPoints(pictures: [number, number], already: number, everywhere: (look: number) => Taken): AddedPoints | undefined {
   const { free, points } = AREAS.trainer, [a, b] = pictures.map(everywhere), kept = new Set(points);
-  const places = free.flatMap((cell, i) => (kept.has(cell) ? [] : [{ cell, i, by: apart(a, i, b, i) }])).sort((p, q) => q.by - p.by);
+  const places = free.flatMap((cell, i) => (kept.has(cell) ? [] : [{ cell, i, by: apart(a, i, b, i) }]));
+  places.sort((p, q) => q.by - p.by);
   let sum = already, count = 0;
   while (sum < ENOUGH && count < MOST) sum += places[count++].by;
   if (sum < ENOUGH) return undefined;

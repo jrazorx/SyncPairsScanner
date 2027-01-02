@@ -3,7 +3,8 @@ import { expect, test } from 'vitest';
 import { copies, dataFrom, mistake, pair } from './made-up.ts';
 
 /** What is known of each pair, its pictures aside. */
-const facts = (...sources: Parameters<typeof copies>) => dataFrom(copies(...sources)).pairs.map(({ looks, stages, ...known }) => known);
+const facts = (...sources: Parameters<typeof copies>) =>
+  dataFrom(copies(...sources)).pairs.map(({ looks, stages, ...known }) => known);
 
 test('SyncPairsTracker says that a pair exists, its names and its EX; the game says what its tile can show', () => {
   expect(facts([

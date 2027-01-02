@@ -37,8 +37,8 @@ export interface Game {
 /** The tables that the job reads, and the fields that it needs in each one. */
 const TABLES = {
   Trainer: {
-    trainerId: Field.id, trainerBaseId: Field.id, monsterId: Field.id, role: Field.number, type: Field.number, rarity: Field.number,
-    exScheduleId: Field.id,
+    trainerId: Field.id, trainerBaseId: Field.id, monsterId: Field.id, exScheduleId: Field.id,
+    role: Field.number, type: Field.number, rarity: Field.number,
   },
   TrainerBase: { id: Field.id, actorId: Field.file },
   TrainerExRole: { trainerId: Field.id, role: Field.number },
@@ -124,7 +124,8 @@ export function readGame(copy: Copy): Game {
       ).sort((a, b) => Number(a.trainerId) - Number(b.trainerId));
       const evolving = evolutions.filter((row) => row.trainerId === id).map((row) => row.monsterIdNext);
       const stages = (forms.length > 1 ? forms.map((row) => row.monsterId) : [trainer.monsterId, ...evolving]).map(pokemonOf);
-      if (!actor || !drawn || !schedule || (exOutfit && !outfit) || !stages.every((stage) => stage !== undefined)) return undefined;
+      if (!actor || !drawn || !schedule || (exOutfit && !outfit)) return undefined;
+      if (!stages.every((stage) => stage !== undefined)) return undefined;
       return {
         actors: [actor, drawn],
         pokedex: stages.map((stage) => stage.dexNumber),

@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { download, openCopy } from '../update/download.ts';
 import { DATA, readMadeFiles, writeMadeFiles } from '../update/files.ts';
 import { POKEBIP } from '../update/game.ts';
-import { makeData, stop, type Made, type Stopped } from '../update/make-data.ts';
+import { makeData, nameOf, stop, type Made, type Stopped } from '../update/make-data.ts';
 import type { Source } from '../update/source.ts';
 import { SYNC_PAIRS_TRACKER } from '../update/tracker.ts';
 
@@ -45,9 +45,9 @@ if ('problem' in made) {
   process.exitCode = 1;
 } else {
   writeMadeFiles(DATA, made.files);
-  const { gameVersion, pairs } = made.files.pairs, changed = new Set(made.changed);
-  console.log(`Version ${gameVersion} of the game, ${pairs.length} pairs. New or changed: ${changed.size}.`);
-  if (changed.size < pairs.length) for (const pair of pairs) if (changed.has(pair.id)) console.log(`  ${pair.trainer} & ${pair.pokemon}`);
+  const { gameVersion, pairs } = made.files.pairs, changed = pairs.filter(({ id }) => made.changed.includes(id));
+  console.log(`Version ${gameVersion} of the game, ${pairs.length} pairs. New or changed: ${changed.length}.`);
+  if (changed.length < pairs.length) for (const pair of changed) console.log(`  ${nameOf(pair)}`);
   console.log(`Problems: ${made.problems.length}.`);
   for (const { text } of made.problems) console.log(`  ${text}`);
 }

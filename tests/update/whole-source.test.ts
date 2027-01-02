@@ -7,6 +7,7 @@ const sources = () => copies([pair({ id: '10100000000', exRole: 'Tech' }), pair(
 const notJson = new TextEncoder().encode('<!DOCTYPE html>');
 
 type Case = [what: string, change: (sources: Copies) => void, text: string];
+const inList = (change: (list: any) => void) => ({ tracker }: Copies) => rewrite(tracker, LIST, change);
 const expectProblem = (source: string) => ([, change, text]: Case) => {
   const changed = sources();
   change(changed);
@@ -16,20 +17,26 @@ const expectProblem = (source: string) => ([, change, text]: Case) => {
 test.for<Case>([
   ['it moved', ({ tracker }) => tracker.delete(LIST), 'js/syncpairs.json is missing.'],
   ['it is no longer JSON', ({ tracker }) => tracker.set(LIST, notJson), 'js/syncpairs.json is not JSON.'],
-  ['its list has another name', ({ tracker }) => rewrite(tracker, LIST, (list) => { list.PAIRS = list.SYNCPAIRS; delete list.SYNCPAIRS; }),
+  ['its list has another name', inList((list) => { list.PAIRS = list.SYNCPAIRS; delete list.SYNCPAIRS; }),
     'js/syncpairs.json has no list SYNCPAIRS.'],
-  ['its list is empty', ({ tracker }) => rewrite(tracker, LIST, (list) => { list.SYNCPAIRS = []; }), 'js/syncpairs.json has no list SYNCPAIRS.'],
-  ['a field is gone', (copy) => mistake(copy, 1, { syncPairEXPose: undefined }), 'in js/syncpairs.json, row 2 has no right syncPairEXPose.'],
-  ['a field holds something else', (copy) => mistake(copy, 0, { syncPairEXPose: 'yes' }), 'in js/syncpairs.json, row 1 has no right syncPairEXPose.'],
-  ['a pair has no name', (copy) => mistake(copy, 0, { pokemonName: '' }), 'in js/syncpairs.json, row 1 has no right pokemonName.'],
+  ['its list is empty', inList((list) => { list.SYNCPAIRS = []; }), 'js/syncpairs.json has no list SYNCPAIRS.'],
+  ['a field is gone', (copy) => mistake(copy, 1, { syncPairEXPose: undefined }),
+    'in js/syncpairs.json, row 2 has no right syncPairEXPose.'],
+  ['a field holds something else', (copy) => mistake(copy, 0, { syncPairEXPose: 'yes' }),
+    'in js/syncpairs.json, row 1 has no right syncPairEXPose.'],
+  ['a pair has no name', (copy) => mistake(copy, 0, { pokemonName: '' }),
+    'in js/syncpairs.json, row 1 has no right pokemonName.'],
   // What the job prints on GitHub could give it orders there, one on each line.
-  ['a name has several lines', (copy) => mistake(copy, 0, { trainerName: 'Ada\n::error::' }), 'in js/syncpairs.json, row 1 has no right trainerName.'],
-  ['its images moved', (copy) => mistake(copy, 1, { images: ['icons/Ada_5.png', 'img/Ada_EX.webp'] }), 'in js/syncpairs.json, row 2 has no right images.'],
-  ['its version is not one', ({ tracker }) => rewrite(tracker, LIST, (list) => { list.VERSION = 'soon'; }), 'js/syncpairs.json has no right VERSION.'],
+  ['a name has several lines', (copy) => mistake(copy, 0, { trainerName: 'Ada\n::error::' }),
+    'in js/syncpairs.json, row 1 has no right trainerName.'],
+  ['its images moved', (copy) => mistake(copy, 1, { images: ['icons/Ada_5.png', 'img/Ada_EX.webp'] }),
+    'in js/syncpairs.json, row 2 has no right images.'],
+  ['its version is not one', inList((list) => { list.VERSION = 'soon'; }), 'js/syncpairs.json has no right VERSION.'],
   ['a role is new', (copy) => mistake(copy, 1, { syncPairRole: 'Guard' }), 'the scanner does not know the role Guard.'],
   ['an EX Role is new', (copy) => mistake(copy, 1, { syncPairRoleEX: 'Guard' }), 'the scanner does not know the role Guard.'],
   ['a type is new', (copy) => mistake(copy, 1, { pokemonType: 'Sound' }), 'the scanner does not know the type Sound.'],
-  ['a number of stars is new', (copy) => mistake(copy, 1, { syncPairRarity: '6' }), 'the scanner does not know a pair that starts with 6 stars.'],
+  ['a number of stars is new', (copy) => mistake(copy, 1, { syncPairRarity: '6' }),
+    'the scanner does not know a pair that starts with 6 stars.'],
 ])('SyncPairsTracker: %s', expectProblem('SyncPairsTracker'));
 
 /** Changes the row of the second pair in a table. */
@@ -42,7 +49,8 @@ test.for<Case>([
   ['a table has no rows any more', ({ game }) => rewrite(game, table('TrainerExRole'), (json) => { json.entries = []; }),
     'masters/data/proto/TrainerExRole.json has no list entries.'],
   ['a field is gone', row('Trainer', { role: undefined }), 'in masters/data/proto/Trainer.json, row 2 has no right role.'],
-  ['a field holds something else', row('Monster', { monsterBaseId: [3] }), 'in masters/data/proto/Monster.json, row 2 has no right monsterBaseId.'],
+  ['a field holds something else', row('Monster', { monsterBaseId: [3] }),
+    'in masters/data/proto/Monster.json, row 2 has no right monsterBaseId.'],
   ['a picture would be outside of its folder', row('MonsterBase', { actorId: '../../README' }),
     'in masters/data/proto/MonsterBase.json, row 2 has no right actorId.'],
   ['a role is new', row('Trainer', { role: 7 }), 'the scanner does not know the role 7.'],
@@ -88,8 +96,8 @@ test.for<[source: string, loss: string, change: Partial<MadeUpPair>]>([
 const withoutPoses = (sources: Copies) => {
   for (const path of sources.game.keys()) if (path.endsWith('_expose_128.png')) sources.game.delete(path);
 };
-const eachEntry = (change: Record<string, unknown>) => ({ tracker }: Copies) =>
-  rewrite(tracker, LIST, (list) => list.SYNCPAIRS.forEach((entry: object) => Object.assign(entry, change)));
+const eachEntry = (change: Record<string, unknown>) =>
+  inList((list) => list.SYNCPAIRS.forEach((entry: object) => Object.assign(entry, change)));
 
 test.for<[what: string, change: (sources: Copies) => void, why: string]>([
   ['their pictures moved', withoutPoses, 'Pokebip has no right picture of ch0100_00_trainer_expose, ch0100_05_trainer_expose.'],

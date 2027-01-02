@@ -28,7 +28,8 @@ function know({ pairs, tracker, trainers, pokemon }: MadeData): Known[] {
   ];
   return pairs.map((pair, i) => {
     const { looks, stages, ...facts } = pair;
-    return { pair, tracked: tracker.pairs[i], all: JSON.stringify([facts, looks.map(points(trainers)), stages.map(points(pokemon))]) };
+    const all = JSON.stringify([facts, looks.map(points(trainers)), stages.map(points(pokemon))]);
+    return { pair, tracked: tracker.pairs[i], all };
   });
 }
 
@@ -39,13 +40,16 @@ function know({ pairs, tracker, trainers, pokemon }: MadeData): Known[] {
 export function compareRuns(
   now: MadeData, before: MadeData | undefined, say: (pair: Pair) => string,
 ): { changed: string[]; gone: Pair[] } {
-  const known = know(now), ids = new Map(known.map((is) => [is.pair.id, is])), numbers = new Map(known.map((is) => [is.tracked.number, is]));
+  const known = know(now), ids = new Map(known.map((is) => [is.pair.id, is]));
+  const numbers = new Map(known.map((is) => [is.tracked.number, is]));
   // When SyncPairsTracker corrects the game's number of a pair, its own number still says which one it is.
   const steps = (before ? know(before) : []).map((was) => ({ was, is: ids.get(was.pair.id) ?? numbers.get(was.tracked.number) }));
   for (const [source, loss, amount] of KEPT) {
     const left = (it?: Known) => (it ? amount(it.pair, it.tracked) : 0);
     const lost = steps.filter(({ was, is }) => left(is) < left(was));
-    if (lost.length > FEW) throw new SourceError(source, `${lost.length} pairs ${loss}. The first one is ${say((lost[0].is ?? lost[0].was).pair)}`);
+    if (lost.length <= FEW) continue;
+    const [{ was, is = was }] = lost;
+    throw new SourceError(source, `${lost.length} pairs ${loss}. The first one is ${say(is.pair)}`);
   }
   const same = new Set(steps.filter(({ was, is }) => was.all === is?.all).map(({ is }) => is));
   return {

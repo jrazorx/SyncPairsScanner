@@ -14,7 +14,7 @@ const env = {
 /** No hook may run, and a link stays a small text: a downloaded repository could hold both. */
 const safe = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.symlinks=false', '-c', 'core.autocrlf=false'];
 
-/** Downloads the files of a source into a new folder, and gives the commit that they come from. When it fails, no folder is left. */
+/** Downloads the files of a source into a new folder, and gives the commit that they come from. A failure leaves no folder. */
 export async function download({ name, repository, files }: Source, folder: string): Promise<string> {
   const git = async (args: string[], input = '') => {
     const running = promisify(execFile)('git', [...safe, ...args], { cwd: folder, env });

@@ -113,7 +113,7 @@ export interface AddedPoints {
   colours: [number[], number[]];
 }
 
-/** The ids of two pairs that nothing tells apart on a tile, in one look at least. In the order of the game: the last one that came out first. */
+/** The ids of two pairs that nothing tells apart on a tile, in one look at least. The last one that came out is first. */
 export type Couple = [string, string];
 
 /** `pairs.json` */
@@ -168,7 +168,7 @@ export interface TileDigits {
   energy: MarkSet<number> & { y: number; at: { used: number[]; cap: number[] }[] };
 }
 
-/** The digits of the number of pairs, by how white they are once its pale shape is turned black. They are centred in this shape. */
+/** The digits of the number of pairs, centred in its pale shape, by how white they are once this shape is turned black. */
 export interface HeaderDigits extends MarkSet<number> {
   name: 'latin' | 'ja' | 'hans';
   /** The digits that the tiles have with them. */

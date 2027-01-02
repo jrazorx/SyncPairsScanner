@@ -76,8 +76,8 @@ export function readList(copy: Copy): List {
   const numbers = entries.map((entry) => `${entry.dexNumber}|${entry.pokemonNumber}`);
   const oddNumber = (number: string) => {
     if (!NUMBER.test(number)) return `SyncPairsTracker gives it an odd number, ${number}.`;
-    if (numbers.indexOf(number) !== numbers.lastIndexOf(number)) return `SyncPairsTracker gives the number ${number} to another pair too.`;
-    return undefined;
+    const isTwice = numbers.indexOf(number) !== numbers.lastIndexOf(number);
+    return isTwice ? `SyncPairsTracker gives the number ${number} to another pair too.` : undefined;
   };
   const role = (word: string) => ROLES.find((known) => known === word) ?? files.unknown(`the role ${word}`);
   const type = (word: string) => TYPES.find((known) => known === word) ?? files.unknown(`the type ${word}`);

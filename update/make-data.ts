@@ -1,12 +1,9 @@
 // The update job without its surroundings: copies of the two sources go in, the files of `data/` come out.
-import { readPng, type Picture } from '../drawing/read-png.ts';
-import {
-  AREAS, openMadeFiles, packPoints, type Couple, type MadeFiles, type Pair, type PictureArea, type Points,
-} from '../src/engine/reference.ts';
+import { AREAS, openMadeFiles, packPoints, type Couple, type MadeFiles, type Pair } from '../src/engine/reference.ts';
+import { Album } from './album.ts';
 import { compareRuns } from './changes.ts';
 import { readGame, type Game, type GamePair } from './game.ts';
 import { compareAll } from './look-alikes.ts';
-import { takePoints, type Taken } from './points.ts';
 import { FEW, SourceError, type Copy } from './source.ts';
 import { readList, type ListedPair } from './tracker.ts';
 
@@ -65,14 +62,16 @@ function make(sources: Sources, previous?: MadeFiles): Made {
   const names = list.map(nameOf), isShared = (name: string) => names.indexOf(name) !== names.lastIndexOf(name);
   const pairs = links.map((link): Pair => {
     const { listed, odd } = link, missing: string[] = [];
-    const named = { id: ids.get(link)!, trainer: listed.trainer, ...(listed.outfit && { outfit: listed.outfit }), pokemon: listed.pokemon };
+    const named = {
+      id: ids.get(link)!, trainer: listed.trainer, ...(listed.outfit && { outfit: listed.outfit }), pokemon: listed.pokemon,
+    };
     const placesIn = (album: Album, names: string[]) => names.flatMap((name) => album.add(name) ?? (missing.push(name), []));
     if (odd) report('number', named, odd);
     if (listed.oddNumber) report('tracker-number', named, listed.oddNumber);
     const said = link.found ?? byName(listed), disagreement = disagreementOf(listed, said);
     if (disagreement) report('disagreement', named, `the sources disagree. ${disagreement}`);
     const { player, role, exRole, type, stars, exFrom, superawakening, fiveSided, looks, stages, forms } = said;
-    const trainer = placesIn(trainers, listed.ex ? looks : looks.slice(0, 1)), pokemonStages = placesIn(pokemon, stages);
+    const places = { looks: placesIn(trainers, listed.ex ? looks : looks.slice(0, 1)), stages: placesIn(pokemon, stages) };
     if (missing.length) report('picture', named, `Pokebip has no right picture of ${missing.join(', ')}.`);
     return {
       ...named,
@@ -86,14 +85,14 @@ function make(sources: Sources, previous?: MadeFiles): Made {
       ...(listed.ex && exFrom && { exFrom }),
       ...(superawakening && { superawakening }),
       ...(fiveSided && { fiveSided }),
-      looks: trainer,
-      stages: pokemonStages,
+      ...places,
       ...(forms && { forms }),
       ...((odd || listed.oddNumber || missing.length) && { unread: true }),
     };
   });
   const say = (pair: Pair) => problems.find(({ key }) => key.endsWith(`:${pair.id}`))?.text ?? `${nameOf(pair)}.`;
-  const unlike = pairs.filter((pair, i) => pair.role !== list[i].role || pair.type !== list[i].type || pair.stars !== list[i].stars);
+  const unlike = pairs.filter(({ role, type, stars }, i) =>
+    role !== list[i].role || type !== list[i].type || stars !== list[i].stars);
   if (unlike.length > FEW) {
     const text = `they disagree on the role, the type or the stars of ${unlike.length} pairs. The first one is ${say(unlike[0])}`;
     throw new SourceError('SyncPairsTracker or Pokebip', text);
@@ -121,7 +120,7 @@ function make(sources: Sources, previous?: MadeFiles): Made {
 }
 
 type Named = Pick<Pair, 'id' | 'trainer' | 'outfit' | 'pokemon'>;
-const nameOf = ({ trainer, outfit, pokemon }: Named) => `${trainer}${outfit ? ` (${outfit})` : ''} & ${pokemon}`;
+export const nameOf = ({ trainer, outfit, pokemon }: Named) => `${trainer}${outfit ? ` (${outfit})` : ''} & ${pokemon}`;
 
 /** A pair of the list, and what the game says about it. */
 interface Link {
@@ -143,9 +142,8 @@ function follow(listed: ListedPair, game: Game): Link {
 }
 
 /** What is known of a pair that the game's tables say nothing about. */
-const byName = ({ actor, role, exRole, type, stars, exOutfit, superawakening }: ListedPair): Omit<GamePair, 'actors' | 'pokedex'> => ({
-  player: actor === 'hero', role, exRole, type, stars, exOutfit, superawakening, fiveSided: false, looks: [], stages: [], forms: false,
-});
+const byName = (listed: ListedPair): Omit<GamePair, 'actors' | 'pokedex'> =>
+  ({ ...listed, player: listed.actor === 'hero', fiveSided: false, looks: [], stages: [], forms: false });
 
 type SaidByBoth = Pick<ListedPair, 'role' | 'exRole' | 'type' | 'stars' | 'superawakening' | 'exOutfit'>;
 
@@ -154,7 +152,7 @@ const inWords = ({ role, exRole, type, stars, superawakening, exOutfit }: SaidBy
   `${superawakening ? 'a' : 'no'} superawakening`, `${exOutfit ? 'an' : 'no'} outfit for EX`,
 ];
 
-/** What the two sources do not say alike about a pair, if anything. Whether it can reach EX is for SyncPairsTracker alone to say. */
+/** What the two sources do not say alike about a pair, if anything. Only SyncPairsTracker can say whether it can reach EX. */
 function disagreementOf(listed: ListedPair, found: SaidByBoth): string | undefined {
   const list = inWords(listed), game = inWords(listed.ex ? found : { ...found, exOutfit: listed.exOutfit });
   const differ = list.map((words, i) => words !== game[i]);
@@ -172,59 +170,4 @@ function idsOf(links: readonly Link[]): Map<Link, string> {
     ids.set(link, id);
   }
   return ids;
-}
-
-/** The pictures that the pairs need, each one once, with the points taken from it in each of its areas. */
-class Album {
-  /** The place of each picture, by name. */
-  readonly #places = new Map<string, number>();
-  readonly #taken: Map<PictureArea, Taken>[] = [];
-  readonly #areas: PictureArea[];
-  readonly #open: (name: string) => Uint8Array | undefined;
-
-  constructor(open: (name: string) => Uint8Array | undefined, ...areas: PictureArea[]) {
-    this.#open = open;
-    this.#areas = areas;
-  }
-
-  get count(): number {
-    return this.#taken.length;
-  }
-
-  /** Gives the place of a picture, after taking its points the first time. Nothing when there is no such picture. */
-  add(name: string): number | undefined {
-    const known = this.#places.get(name);
-    if (known !== undefined) return known;
-    const picture = this.#picture(name);
-    if (!picture) return undefined;
-    this.#places.set(name, this.count);
-    return this.#taken.push(new Map(this.#areas.map((area) => [area, takePoints(picture, area)]))) - 1;
-  }
-
-  /** The colours of a picture at each cell that nothing ever covers, in the first area. */
-  everywhere(place: number): Taken {
-    const [area] = this.#areas;
-    return takePoints(this.#picture([...this.#places.keys()][place])!, area, area.free);
-  }
-
-  #picture(name: string): Picture | undefined {
-    const file = this.#open(name);
-    try {
-      return file && readPng(file);
-    } catch {
-      return undefined;
-    }
-  }
-
-  /** The points of these pictures in an area, one picture after the other. */
-  points(area = this.#areas[0], pictures = [...this.#taken.keys()]): Points {
-    const count = pictures.length, size = area.points.length;
-    const points = { count, size, colours: new Uint8Array(count * size * 3), opaque: new Uint8Array(count * size) };
-    pictures.forEach((picture, i) => {
-      const { colours, opaque } = this.#taken[picture].get(area)!;
-      points.colours.set(colours, i * size * 3);
-      points.opaque.set(opaque, i * size);
-    });
-    return points;
-  }
 }

@@ -84,7 +84,8 @@ export function copies(pairs: MadeUpPair[], { version = 'v3.1.0', pictures = {},
   const tracker: Files = new Map([[LIST, text({ VERSION: version, SYNCPAIRS: pairs.map(listed) })]]);
   const game: Files = new Map(), all = inGame([...pairs, ...unlisted]);
   for (const [name, entries] of Object.entries(tables([...all, stranger]))) game.set(table(name), text({ entries }));
-  const add = (kind: 'Trainer' | 'Monster', name: string) => game.set(picturePath(kind, name), png(pictures[name] ?? plain(colourOf(name))));
+  const add = (kind: 'Trainer' | 'Monster', name: string) =>
+    game.set(picturePath(kind, name), png(pictures[name] ?? plain(colourOf(name))));
   for (const { ex, actor, drawnAs = actor, exOutfit, stages } of all) {
     if (actor !== 'hero') add('Trainer', drawnAs);
     if (actor !== 'hero' && ex) add('Trainer', `${drawnAs}_expose`);
@@ -126,10 +127,10 @@ export const mistake = (sources: Copies, entry: number, change: Record<string, u
 function listed(p: MadeUpPair) {
   const [dexNumber, ...pokemonNumber] = p.number.split('|');
   return {
-    trainerId: p.id, dexNumber, trainerName: p.trainer, trainerAlt: p.outfit,
+    trainerId: p.id, dexNumber, trainerName: p.trainer, trainerAlt: p.outfit, trainerActorId: p.actor === 'hero' ? '' : p.actor,
     pokemonNumber: pokemonNumber.join('|'), pokemonName: p.pokemon, pokemonType: p.type,
-    syncPairRole: p.role, syncPairRoleEX: p.exRole ?? '', syncPairEXPose: p.ex, syncPairEXColor: p.ex && !!p.exOutfit, syncPairSuperawakening: p.superawakening,
-    syncPairRarity: String(p.stars), releaseDate: p.released, trainerActorId: p.actor === 'hero' ? '' : p.actor,
+    syncPairRole: p.role, syncPairRoleEX: p.exRole ?? '', syncPairEXPose: p.ex, syncPairEXColor: p.ex && !!p.exOutfit,
+    syncPairSuperawakening: p.superawakening, syncPairRarity: String(p.stars), releaseDate: p.released,
     images: [3, 4, 5, ...(p.ex ? ['EX'] : [])].filter((stars) => stars === 'EX' || Number(stars) >= p.stars)
       .map((stars) => `icons/${p.trainer}_${pokemonNumber.join('-')}_${stars}.png`),
   };
@@ -153,7 +154,8 @@ function tables(pairs: MadeUpPair[]): Record<string, object[]> {
   const exSchedule = (p: MadeUpPair) => (!p.ex ? 'NEVER' : p.exFrom ? `ex_${p.id}` : 'FOREVER');
   return {
     Trainer: pairs.map((p) => ({
-      trainerId: p.id, trainerBaseId: Number(p.id) - 1e10, monsterId: monster(p, 0), rarity: p.stars, role: ROLES[p.role], type: TYPES[p.type], exScheduleId: exSchedule(p),
+      trainerId: p.id, trainerBaseId: Number(p.id) - 1e10, monsterId: monster(p, 0), exScheduleId: exSchedule(p),
+      rarity: p.stars, role: ROLES[p.role], type: TYPES[p.type],
     })),
     TrainerBase: pairs.map((p) => ({ id: String(Number(p.id) - 1e10), actorId: p.actor })),
     TrainerDress: dressed.map((p) => ({ trainerId: p.id, actorDressId: p.id.slice(0, 5) })),
@@ -218,7 +220,8 @@ export function png({ width, height, data: pixels }: Picture, withOpacity = true
     for (let x = 0; x < stride; x++) {
       const near = (across: number, down: number) => (x < across || y < down ? 0 : data[(y - down) * stride + x - across]);
       const left = near(size, 0), up = near(0, 1), corner = near(size, 1);
-      const closest = [left, up, corner].reduce((a, b) => (Math.abs(left + up - corner - b) < Math.abs(left + up - corner - a) ? b : a));
+      const off = (value: number) => Math.abs(left + up - corner - value);
+      const closest = [left, up, corner].reduce((a, b) => (off(b) < off(a) ? b : a));
       rows[y * (stride + 1) + 1 + x] = near(0, 0) - [0, left, up, (left + up) >> 1, closest][filter];
     }
   }
@@ -234,8 +237,8 @@ export function png({ width, height, data: pixels }: Picture, withOpacity = true
     out.writeUInt32BE(crc32(out.subarray(4, -4)), body.length + 8);
     return out;
   };
-  const signature = [137, 80, 78, 71, 13, 10, 26, 10];
-  return Buffer.concat([Buffer.from(signature), chunk('IHDR', head), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), end = Buffer.alloc(0);
+  return Buffer.concat([signature, chunk('IHDR', head), chunk('IDAT', deflateSync(rows)), chunk('IEND', end)]);
 }
 
 /** The reference points of a picture, in order, `null` being a transparent one. */
@@ -246,17 +249,23 @@ export const pointsOf = ({ size, colours, opaque }: Points, picture: number) =>
   });
 
 const mark = <Value>(value: Value, cells: number[], colours: number[]): Mark<Value> => ({ value, cells, colours });
+const ringColours = Object.fromEntries(Object.keys(TYPES).map((type) => [type, type === 'Fairy' ? [204, 114, 146] : [1, 2, 3]]));
 /** Sixteen by twelve cells for the icon of a role, and a few cells for the other marks. */
 export const madeOnce: MadeOnce = {
   outline: [0, 50, 97.65],
   marks: {
     roles: (Object.keys(ROLES) as Role[]).map((role) => mark(role, [17, 191], [10, 20, 30, 40, 50, 60])),
-    types: Object.fromEntries(Object.keys(TYPES).map((type) => [type, type === 'Fairy' ? [204, 114, 146] : [1, 2, 3]])) as MadeOnce['marks']['types'],
+    types: ringColours as MadeOnce['marks']['types'],
     digits: [],
     header: [],
-    stars: { y: 24, at: [12, 27], width: 2, height: 2, cols: 1, rows: 1, marks: [mark('lit', [0], [250, 200, 40]), mark('unlit', [0], [90, 90, 90])] },
+    stars: {
+      y: 24, at: [12, 27], width: 2, height: 2, cols: 1, rows: 1,
+      marks: [mark('lit', [0], [250, 200, 40]), mark('unlit', [0], [90, 90, 90])],
+    },
     exStar: { x: 47, y: 23, width: 2, height: 2, cols: 1, rows: 1, marks: [] },
-    shapes: { x: -2, y: 93, width: 1, height: 1, cols: 1, rows: 1, marks: [], border: { cells: [0], hexagon: 221, swirl: 116 } },
+    shapes: {
+      x: -2, y: 93, width: 1, height: 1, cols: 1, rows: 1, marks: [], border: { cells: [0], hexagon: 221, swirl: 116 },
+    },
   },
 };
 
