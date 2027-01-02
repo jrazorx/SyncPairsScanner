@@ -140,15 +140,15 @@ test.for([
   expect(pairs.map(({ forms, stages }) => [forms, stages.length])).toEqual([[true, 3], [true, 3], [undefined, 1]]);
 });
 
-test('a picture gives the same points whatever the filters that its rows were written with', () => {
+test('a picture gives the same points whatever the filter that its rows were written with', () => {
   const busy = paint((x, y) => colourOf(`${x} ${y}`));
-  const pointsWith = (filters: number[]) => {
+  const pointsWith = (filter: number) => {
     const sources = copies([pair({ id: '10100000000', ex: false, actor: 'ch0101_00_ada' })]);
-    sources.game.set(picturePath('Trainer', 'ch0101_00_ada'), png(busy, true, filters));
+    sources.game.set(picturePath('Trainer', 'ch0101_00_ada'), png(busy, true, [filter]));
     return pointsOf(dataFrom(sources).trainers, 0);
   };
 
-  for (const filter of [1, 2, 3, 4]) expect(pointsWith([0, filter])).toEqual(pointsWith([0]));
+  for (const filter of [1, 2, 3, 4]) expect(pointsWith(filter)).toEqual(pointsWith(0));
 });
 
 test('a picture without any transparent part may come without its opacity', () => {
