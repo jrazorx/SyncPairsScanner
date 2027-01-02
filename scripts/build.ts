@@ -1,6 +1,7 @@
 // Makes dist/index.html, the only file that goes online: what shows first, then the page's own code, the reader, and the
 // data last, so that the first words and the button do not wait for the rest. The policy written in it makes the browser
 // refuse to send anything, from the page and from its Workers.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -58,11 +59,24 @@ const policy = [
   'trusted-types reader',
 ].join('; ');
 
+/** The day of the commit and its short number, so that nobody has a number to raise. */
+function version(): string {
+  // Only the repository of this very folder: git would also take the one of a folder around it.
+  const last = ['--git-dir=.git', 'log', '-1', '--abbrev=7', '--format=version %cs (%h)'];
+  try {
+    return execFileSync('git', last, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return 'unknown version'; // without git, or in a copy that it knows nothing of
+  }
+}
+
 const icon = read('src/page/icon.svg');
 const places: Record<string, string> = {
   policy: `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
   style: `<style>${page.style}</style>`,
   icon,
+  version: version(),
+  'game version': JSON.parse(read('data/pairs.json')).gameVersion,
   page: `<script>${script}</script>`,
   reader: `<script type="text/plain" id="reader">${inScript(reader.script)}</script>`,
   data: `<script type="application/json" id="data">${inData(JSON.stringify({ outline: JSON.parse(read('data/outline.json')) }))}</script>`,

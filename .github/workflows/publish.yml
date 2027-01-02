@@ -1,0 +1,76 @@
+# Puts a tested page online, for ci.yml and for the update job. The run that calls it holds the page in its artifact
+# `dist`, and gives it the two rights below. It is the only way to publish, so that two publications never cross.
+name: Publish
+on:
+  workflow_call:
+    inputs:
+      commit:
+        description: The commit that the page was built from
+        type: string
+        required: true
+
+defaults:
+  run:
+    shell: bash # said explicitly, it also stops when the left side of a pipe fails
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One at a time in the whole repository. The others wait for their turn, and none is thrown out of the queue.
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # A run may end after that of a newer commit, or be started again days later: it must not bring an old page back.
+      # It asks as anybody can, so that nothing goes online from a repository that was made private.
+      - name: Is this commit still the newest of main?
+        id: commit
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          newest=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ "$newest" = "$COMMIT" ]; then
+            echo 'newest=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Nothing is published: this page was built from $COMMIT, and main is now at $newest."
+          fi
+      - if: steps.commit.outputs.newest == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      # Named after the attempt: GitHub refuses a second artifact of the same name when a run is started again.
+      - if: steps.commit.outputs.newest == 'true'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: dist
+      # GitHub can take most of a minute to list what was just uploaded, and deploy-pages looks for it only once:
+      # https://github.com/actions/deploy-pages/issues/451
+      - if: steps.commit.outputs.newest == 'true'
+        run: sleep 60
+      - id: deployment
+        if: steps.commit.outputs.newest == 'true'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      # GitHub may still give the page of before for a minute or two.
+      - name: Is the page online the one that was tested?
+        if: steps.commit.outputs.newest == 'true'
+        env:
+          ADDRESS: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for _ in $(seq 30); do
+            curl -sSf --compressed --max-time 10 -o online "$ADDRESS" && cmp -s online dist/index.html && exit 0
+            sleep 10
+          done
+          echo '::error::The page online is still not the one that was tested. Start this job again in a while.'
+          exit 1
