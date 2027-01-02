@@ -17,15 +17,23 @@ test('the page comes first, then the reader, and the data last', () => {
   ]);
 });
 
+/** A link asks for nothing by itself: the player has to tap it. */
+const LINK = /<a\s[^>]*>/g;
+
 test('the file holds its tab icon, and asks for nothing outside', () => {
   expect(markup).toMatch(/<link rel="icon" href="data:image\/svg\+xml,/);
   const addresses = [
-    ...[...markup.matchAll(/\s(?:src|href|srcset|action|data|poster)\s*=\s*["']?([^"'\s>]*)/g)],
+    ...[...markup.replace(LINK, '').matchAll(/\s(?:src|href|srcset|action|data|poster)\s*=\s*["']?([^"'\s>]*)/g)],
     ...[...style.matchAll(/(?:url\(|@import)\s*["']?([^"')]*)/g)],
   ].map(([, address]) => address);
   expect(addresses.length).toBeGreaterThan(0);
   expect(addresses.filter((address) => !address.startsWith('data:'))).toEqual([]);
   expect(html).not.toContain('sourceMappingURL');
+});
+
+test('a link goes to an address in https', () => {
+  const links = markup.match(LINK)!;
+  expect(links.filter((link) => !/\shref="https:\/\//.test(link))).toEqual([]);
 });
 
 test('the policy stands before everything that it has to watch, and lets nothing out', () => {
