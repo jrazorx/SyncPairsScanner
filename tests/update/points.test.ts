@@ -1,7 +1,9 @@
 // The reference points that the job takes from the game's pictures.
 import { expect, test } from 'vitest';
 import type { Points } from '../../src/engine/reference.ts';
-import { alcremies, copies, dataFrom, pair, paint, picturePath, plain, png, pointsOf, rewrite, table } from './made-up.ts';
+import {
+  alcremies, colourOf, copies, dataFrom, pair, paint, picturePath, plain, png, pointsOf, rewrite, table,
+} from './made-up.ts';
 
 /** The colour of each picture, all of them being plain. */
 const coloursOf = (points: Points, pictures: readonly number[]) => pictures.map((picture) => {
@@ -139,7 +141,7 @@ test.for([
 });
 
 test('a picture gives the same points whatever the filters that its rows were written with', () => {
-  const busy = paint((x, y) => [(x * 37 + y * 91) % 256, (x * y * 7) % 256, (x * x + y * 3) % 256]);
+  const busy = paint((x, y) => colourOf(`${x} ${y}`));
   const pointsWith = (filters: number[]) => {
     const sources = copies([pair({ id: '10100000000', ex: false, actor: 'ch0101_00_ada' })]);
     sources.game.set(picturePath('Trainer', 'ch0101_00_ada'), png(busy, true, filters));

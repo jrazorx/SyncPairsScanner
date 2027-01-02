@@ -205,7 +205,7 @@ export function paint(pixel: (x: number, y: number) => [...Colour, opacity?: num
 export const plain = (colour: Colour): Picture => paint(() => colour);
 
 /** Always the same colour for the same name, and far enough from the others. */
-function colourOf(name: string): Colour {
+export function colourOf(name: string): Colour {
   const code = crc32(name);
   return [(code & 15) * 17, ((code >> 4) & 15) * 17, ((code >> 8) & 15) * 17];
 }
