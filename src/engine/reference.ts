@@ -24,20 +24,18 @@ export interface Area {
   rows: number;
   /** Where the game draws the whole picture, which is a square. */
   picture: { x: number; y: number; side: number };
-  /** The reference points: one in five of the cells that nothing ever covers. */
+  /** The cells that nothing ever covers: no star, icon, frame nor band. */
+  free: readonly number[];
+  /** The reference points: one in five of them. */
   points: readonly number[];
 }
 
-/** `free` says whether nothing ever covers a place of the tile: no star, icon, frame nor band. */
-function area(bounds: Omit<Area, 'points'>, free: (x: number, y: number) => boolean): Area {
-  const { x, y, width, height, cols, rows } = bounds, points: number[] = [];
-  for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < cols; col++) {
-      const isFree = free(x + ((col + 0.5) * width) / cols, y + ((row + 0.5) * height) / rows);
-      if (isFree && (col + 2 * row) % 5 === 0) points.push(row * cols + col);
-    }
-  }
-  return { ...bounds, points };
+/** `isFree` says whether nothing ever covers a place of the tile. */
+function area(bounds: Omit<Area, 'free' | 'points'>, isFree: (x: number, y: number) => boolean): Area {
+  const { x, y, width, height, cols, rows } = bounds;
+  const free = Array.from({ length: rows * cols }, (_, cell) => cell).filter((cell) =>
+    isFree(x + (((cell % cols) + 0.5) * width) / cols, y + ((Math.floor(cell / cols) + 0.5) * height) / rows));
+  return { ...bounds, free, points: free.filter((cell) => ((cell % cols) + 2 * Math.floor(cell / cols)) % 5 === 0) };
 }
 
 export const AREAS = {
@@ -71,6 +69,8 @@ export interface Pair {
   trainer: string;
   outfit?: string;
   pokemon: string;
+  /** When it came out, in seconds: only for a pair that has the same names as another one. */
+  released?: number;
   /** Its trainer is the player's own avatar, so no picture can show it. */
   player?: boolean;
   role: Role;
@@ -94,11 +94,26 @@ export interface Pair {
   unread?: boolean;
 }
 
+/** Points added for two trainers that look alike at the usual ones. They only serve to choose between these two. */
+export interface AddedPoints {
+  /** The two pictures, the first one being the first among the points. */
+  pictures: [number, number];
+  /** The cells of the trainer's area. */
+  cells: number[];
+  /** Red, green and blue of each cell, in each of the two pictures. */
+  colours: [number[], number[]];
+}
+
+/** The ids of two pairs that nothing tells apart on a tile, in one look at least. In the order of the game: the last one that came out first. */
+export type Couple = [string, string];
+
 /** `pairs.json` */
 export interface PairsFile {
   gameVersion: string;
   /** How many pictures `points.bin` holds the points of, and the Pokémon that also have those of a five-sided frame. */
   pictures: { trainers: number; pokemon: number; fiveSided: number[] };
+  added: AddedPoints[];
+  alike: Couple[];
   pairs: Pair[];
 }
 
@@ -147,11 +162,13 @@ export interface ReferenceData {
   pokemon: Points;
   /** Those that can sit in a five-sided frame, in that frame. `pictures` gives the place of each one in `pokemon`. */
   fiveSided: Points & { pictures: readonly number[] };
+  added: readonly AddedPoints[];
+  alike: readonly Couple[];
   tracker: TrackerFile;
 }
 
 export function openReferenceData({ pairs, points, tracker }: ReferenceFiles): ReferenceData {
-  const { gameVersion, pictures } = pairs;
+  const { gameVersion, pictures, added, alike } = pairs;
   let at = 0;
   const next = (count: number, { points: { length: size } }: Area): Points => {
     const colours = points.subarray(at, at += count * size * 3);
@@ -164,6 +181,8 @@ export function openReferenceData({ pairs, points, tracker }: ReferenceFiles): R
     trainers: next(pictures.trainers, AREAS.trainer),
     pokemon: next(pictures.pokemon, AREAS.round),
     fiveSided: { pictures: pictures.fiveSided, ...next(pictures.fiveSided.length, AREAS.fiveSided) },
+    added,
+    alike,
     tracker,
   };
 }

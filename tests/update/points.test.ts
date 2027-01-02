@@ -1,7 +1,7 @@
 // The reference points that the job takes from the game's pictures.
 import { expect, test } from 'vitest';
 import type { Points } from '../../src/engine/reference.ts';
-import { copies, dataFrom, pair, paint, picturePath, plain, png, pointsOf } from './made-up.ts';
+import { alcremies, copies, dataFrom, pair, paint, picturePath, plain, png, pointsOf } from './made-up.ts';
 
 /** The colour of each picture, all of them being plain. */
 const coloursOf = (points: Points, pictures: readonly number[]) => pictures.map((picture) => {
@@ -113,18 +113,10 @@ test("a Player's pair says so, and has no look: its trainer is the player's own 
 });
 
 test('the game has one pair for each colour of Alcremie, and SyncPairsTracker lists one of them twice: both get every colour', () => {
-  const alcremie = {
-    id: '18000020981', trainer: 'Player', pokemon: 'Alcremie', stars: 4, ex: false, actor: 'hero',
-    forms: ['pm0869_18_cake', 'pm0869_12_cake', 'pm0869_17_cake'],
+  const pictures = {
+    pm0869_18_cake: plain([250, 150, 200]), pm0869_12_cake: plain([80, 80, 250]), pm0869_17_cake: plain([250, 30, 30]),
   };
-  const { pairs, pokemon } = dataFrom(copies([
-    pair({ ...alcremie, number: '001|0869|2', released: 1_739_000_000 }),
-    pair({ ...alcremie, number: '001|0869', released: 1_707_000_000 }),
-  ], {
-    pictures: {
-      pm0869_18_cake: plain([250, 150, 200]), pm0869_12_cake: plain([80, 80, 250]), pm0869_17_cake: plain([250, 30, 30]),
-    },
-  }));
+  const { pairs, pokemon } = dataFrom(copies(alcremies, { pictures }));
 
   const colours = [[250, 150, 200], [80, 80, 250], [250, 30, 30]];
   expect(pairs.map(({ id, forms, stages }) => ({ id, forms, colours: coloursOf(pokemon, stages) }))).toEqual([

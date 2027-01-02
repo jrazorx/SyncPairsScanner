@@ -53,3 +53,12 @@ test('SyncPairsTracker may call a trainer as the game does, or by the name that 
 
   expect(dataFrom(sources).pairs.map((p) => p.unread)).toEqual([undefined, undefined]);
 });
+
+test('two pairs with the same names say when they came out, so that a player can tell them apart', () => {
+  const ada = { trainer: 'Ada', outfit: 'Academy', pokemon: 'Mossling' };
+  expect(facts([
+    pair({ id: '10100000000', ...ada, released: 1_743_000_000 }),
+    pair({ id: '10200000000', ...ada, outfit: 'Summer 2031', released: 1_750_000_000 }),
+    pair({ id: '10300000000', ...ada, released: 1_758_000_000 }),
+  ]).map((p) => p.released)).toEqual([1_743_000_000, undefined, 1_758_000_000]);
+});

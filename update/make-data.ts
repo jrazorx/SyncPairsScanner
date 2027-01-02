@@ -1,7 +1,8 @@
 // The update job without its surroundings: copies of the two sources go in, the files of `data/` come out.
 import { readPng, type Picture } from '../drawing/read-png.ts';
-import { AREAS, packPoints, type Area, type Pair, type PairsFile, type Points, type TrackerFile } from '../src/engine/reference.ts';
+import { AREAS, packPoints, type Area, type Couple, type Pair, type PairsFile, type Points, type TrackerFile } from '../src/engine/reference.ts';
 import { readGame, type Game, type GamePair } from './game.ts';
+import { compareAll } from './look-alikes.ts';
 import { takePoints, type Taken } from './points.ts';
 import type { Copy } from './source.ts';
 import { readList, type ListedPair } from './tracker.ts';
@@ -26,25 +27,31 @@ export interface Problem {
   text: string;
 }
 
+/** The game gave this Player & Alcremie twice, a year apart. SyncPairsTracker lists it twice, and nothing is wrong. */
+const GIVEN_TWICE = '18000020981';
+
 export function makeData(sources: Sources): { files: MadeFiles; problems: Problem[] } {
   const { gameVersion, pairs: list } = readList(sources.tracker), game = readGame(sources.game);
   const trainers = new Album(game.trainerPicture, AREAS.trainer);
   const pokemon = new Album(game.pokemonPicture, AREAS.round, AREAS.fiveSided);
   const links = list.map((listed) => follow(listed, game)), ids = idsOf(links), problems: Problem[] = [];
+  const report = (kind: string, pair: Named, text: string) =>
+    problems.push({ key: `${kind}:${pair.id}`, text: `${nameOf(pair)}: ${text}` });
+  const names = list.map(nameOf), isShared = (name: string) => names.indexOf(name) !== names.lastIndexOf(name);
   const pairs = links.map((link): Pair => {
-    const { listed, odd } = link, id = ids.get(link)!, missing: string[] = [];
-    const report = (kind: string, text: string) => problems.push({ key: `${kind}:${id}`, text: `${nameOf(listed)}: ${text}` });
+    const { listed, odd } = link, missing: string[] = [];
+    const named = { id: ids.get(link)!, trainer: listed.trainer, ...(listed.outfit && { outfit: listed.outfit }), pokemon: listed.pokemon };
     const placesIn = (album: Album, names: string[]) => names.flatMap((name) => album.add(name) ?? (missing.push(name), []));
-    if (odd) report('number', odd);
-    if (listed.oddNumber) report('tracker-number', listed.oddNumber);
-    const { player, role, exRole, type, stars, exFrom, superawakening, fiveSided, looks, stages, forms } = link.found ?? byName(listed);
+    if (odd) report('number', named, odd);
+    if (listed.oddNumber) report('tracker-number', named, listed.oddNumber);
+    const said = link.found ?? byName(listed), disagreement = disagreementOf(listed, said);
+    if (disagreement) report('disagreement', named, `the sources disagree. ${disagreement}`);
+    const { player, role, exRole, type, stars, exFrom, superawakening, fiveSided, looks, stages, forms } = said;
     const trainer = placesIn(trainers, listed.ex ? looks : looks.slice(0, 1)), pokemonStages = placesIn(pokemon, stages);
-    if (missing.length) report('picture', `${missing.join(', ')} is missing, or is not a picture.`);
+    if (missing.length) report('picture', named, `${missing.join(', ')} is missing, or is not a picture.`);
     return {
-      id,
-      trainer: listed.trainer,
-      ...(listed.outfit && { outfit: listed.outfit }),
-      pokemon: listed.pokemon,
+      ...named,
+      ...(isShared(nameOf(listed)) && { released: listed.released }),
       ...(player && { player }),
       role,
       ...(exRole && { exRole }),
@@ -68,11 +75,19 @@ export function makeData(sources: Sources): { files: MadeFiles; problems: Proble
   }));
   const fiveSided = [...new Set(pairs.flatMap((pair) => (pair.fiveSided ? pair.stages : [])))];
   const pictures = { trainers: trainers.count, pokemon: pokemon.count, fiveSided };
-  const points = packPoints([trainers.points(), pokemon.points(), pokemon.points(AREAS.fiveSided, fiveSided)]);
-  return { files: { pairs: { gameVersion, pictures, pairs }, points, tracker: { pairs: tracked } }, problems };
+  const sets = [trainers.points(), pokemon.points(), pokemon.points(AREAS.fiveSided, fiveSided)], points = packPoints(sets);
+  const newestFirst = [...pairs.keys()].sort((a, b) => list[b].released - list[a].released).map((i) => pairs[i]);
+  const { added, alike } = compareAll(newestFirst, sets[0], sets[1], (look) => trainers.everywhere(look));
+  for (const pair of newestFirst) {
+    const others = alike.flatMap(([newer, older]) => (newer === pair ? [older] : []));
+    if (others.length && !pair.id.startsWith(GIVEN_TWICE)) report('alike', pair, `nothing tells it apart from ${others.map(nameOf).join(', ')}.`);
+  }
+  const couples = alike.map(([newer, older]): Couple => [newer.id, older.id]);
+  return { files: { pairs: { gameVersion, pictures, added, alike: couples, pairs }, points, tracker: { pairs: tracked } }, problems };
 }
 
-const nameOf = ({ trainer, outfit, pokemon }: ListedPair) => `${trainer}${outfit && ` (${outfit})`} & ${pokemon}`;
+type Named = Pick<Pair, 'id' | 'trainer' | 'outfit' | 'pokemon'>;
+const nameOf = ({ trainer, outfit, pokemon }: Named) => `${trainer}${outfit ? ` (${outfit})` : ''} & ${pokemon}`;
 
 /** A pair of the list, and what the game says about it. */
 interface Link {
@@ -98,6 +113,19 @@ const byName = ({ actor, role, exRole, type, stars, superawakening }: ListedPair
   player: actor === 'hero', role, exRole, type, stars, superawakening, fiveSided: false, looks: [], stages: [], forms: false,
 });
 
+type SaidByBoth = Pick<ListedPair, 'role' | 'exRole' | 'type' | 'stars' | 'superawakening'>;
+
+const inWords = ({ role, exRole, type, stars, superawakening }: SaidByBoth) => [
+  `role ${role}`, exRole ? `EX Role ${exRole}` : 'no EX Role', `type ${type}`, `${stars} stars`, `${superawakening ? 'a' : 'no'} superawakening`,
+];
+
+/** What the two sources do not say alike about a pair, if anything. */
+function disagreementOf(listed: SaidByBoth, found: SaidByBoth): string | undefined {
+  const list = inWords(listed), game = inWords(found), differ = list.map((words, i) => words !== game[i]);
+  const only = (words: string[]) => words.filter((_, i) => differ[i]).join(', ');
+  return differ.includes(true) ? `The game says ${only(game)}, and SyncPairsTracker says ${only(list)}.` : undefined;
+}
+
 /** Makes each id the only one. When the list has a number several times, the first pair to come out keeps it as it is. */
 function idsOf(links: readonly Link[]): Map<Link, string> {
   const ids = new Map<Link, string>(), taken = new Set<string>();
@@ -112,6 +140,7 @@ function idsOf(links: readonly Link[]): Map<Link, string> {
 
 /** The pictures that the pairs need, each one once, with the points taken from it in each of its areas. */
 class Album {
+  /** The place of each picture, by name. */
   readonly #places = new Map<string, number>();
   readonly #taken: Map<Area, Taken>[] = [];
   readonly #areas: Area[];
@@ -134,6 +163,12 @@ class Album {
     if (!picture) return undefined;
     this.#places.set(name, this.count);
     return this.#taken.push(new Map(this.#areas.map((area) => [area, takePoints(picture, area)]))) - 1;
+  }
+
+  /** The colours of a picture at each cell that nothing ever covers, in the first area. */
+  everywhere(place: number): Taken {
+    const [area] = this.#areas;
+    return takePoints(this.#picture([...this.#places.keys()][place])!, area, area.free);
   }
 
   #picture(name: string): Picture | undefined {

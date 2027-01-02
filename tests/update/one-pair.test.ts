@@ -61,3 +61,36 @@ test.for([
   expect(unread(data)).toEqual(ids);
   expect(data.tracker.pairs.map((p) => p.number)).toEqual([number, '002|0902']);
 });
+
+test('when the sources disagree, the game wins, save for EX that only SyncPairsTracker can tell', () => {
+  const sources = copies([
+    { ...ada, role: 'Tech', exRole: 'Multi', type: 'Grass', stars: 4, superawakening: true },
+    { ...otto, role: 'Support', ex: false },
+  ]);
+  mistake(sources, 0, {
+    syncPairRole: 'Sprint', syncPairRoleEX: '', pokemonType: 'Bug', syncPairRarity: '5', syncPairSuperawakening: false, syncPairEXPose: false,
+  });
+  mistake(sources, 1, { syncPairRoleEX: 'Field' });
+  const { data, problems } = run(sources);
+
+  expect(problems).toEqual([
+    {
+      key: 'disagreement:10100000000',
+      text: 'Ada (Summer 2031) & Mossling: the sources disagree. The game says role Tech, EX Role Multi, type Grass, 4 stars, '
+        + 'a superawakening, and SyncPairsTracker says role Sprint, no EX Role, type Bug, 5 stars, no superawakening.',
+    },
+    {
+      key: 'disagreement:10200000000',
+      text: 'Otto & Cinderpup: the sources disagree. The game says no EX Role, and SyncPairsTracker says EX Role Field.',
+    },
+  ]);
+  const [{ ex, role, exRole, type, stars, superawakening }, second] = data.pairs;
+  expect({ ex, role, exRole, type, stars, superawakening }).toEqual({
+    ex: undefined, role: 'Tech', exRole: 'Multi', type: 'Grass', stars: 4, superawakening: true,
+  });
+  expect(second.exRole).toBeUndefined();
+  // Both are read as the others: the game's word is enough.
+  expect(unread(data)).toEqual([]);
+  // The site refuses a superawakening level that it does not list, so what it says is kept for the tracker save.
+  expect(data.tracker.pairs[0].superawakening).toBeUndefined();
+});

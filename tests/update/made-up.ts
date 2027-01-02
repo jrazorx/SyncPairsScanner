@@ -59,6 +59,12 @@ export const pair = (about: Partial<MadeUpPair> & { id: string }, own = about.id
   ...about,
 });
 
+/** The two Player & Alcremie, which have one number in the game, in the order of the list. */
+export const alcremies = [['001|0869|2', 1_739_000_000], ['001|0869', 1_707_000_000]].map(([number, released]) => pair({
+  id: '18000020981', number: String(number), trainer: 'Player', pokemon: 'Alcremie', stars: 4, ex: false, actor: 'hero',
+  forms: ['pm0869_18_cake', 'pm0869_12_cake', 'pm0869_17_cake'], released: Number(released),
+}));
+
 const text = (json: unknown) => new TextEncoder().encode(JSON.stringify(json));
 
 export const picturePath = (kind: 'Trainer' | 'Monster', name: string) => `masters/data/actor/${kind}/${name}/${name}_128.png`;
