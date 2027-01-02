@@ -10,6 +10,8 @@ export default defineConfig({
       { test: { name: 'engine', include: ['tests/engine/**/*.test.ts'] } },
       // The update job: copies of the two sources in, the reference data or the problems out.
       { test: { name: 'update', include: ['tests/update/**/*.test.ts'] } },
+      // The built file, and every file of the repository. After `npm run build`.
+      { test: { name: 'build', include: ['tests/build/**/*.test.ts'] } },
     ],
   },
 });

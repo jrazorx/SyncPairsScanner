@@ -12,6 +12,9 @@ const read = (path: string) => lines(readFileSync(`${root}/${path}`, 'utf8'));
 /** A browser turns every end of line into `\n` before it checks a script against the policy. */
 const lines = (text: string) => text.replaceAll('\r\n', '\n').trim();
 
+/** The oldest browsers of the scanner. What is newer in the way a script or a style is written is rewritten for them. */
+const TARGET = ['ios15.5', 'chrome111', 'firefox114'];
+
 /** One entry and everything that it imports, as one plain script and one style sheet. */
 async function bundle(entry: string, name: string): Promise<{ script: string; style: string }> {
   const results = await build({
@@ -21,6 +24,7 @@ async function bundle(entry: string, name: string): Promise<{ script: string; st
     logLevel: 'warn',
     plugins: [svelte()],
     build: {
+      target: TARGET,
       write: false,
       lib: { entry, name, formats: ['iife'], fileName: name, cssFileName: name },
     },
