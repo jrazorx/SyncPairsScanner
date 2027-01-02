@@ -30,6 +30,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # A run may end after that of a newer commit, or be started again days later: it must not bring an old page back.
+      # It asks as anybody can, so that nothing goes online from a repository that was made private.
       - name: Is this commit still the newest of main?
         id: commit
         env:
@@ -52,6 +53,10 @@ jobs:
         with:
           name: github-pages-${{ github.run_attempt }}
           path: dist
+      # GitHub can take most of a minute to list what was just uploaded, and deploy-pages looks for it only once:
+      # https://github.com/actions/deploy-pages/issues/451
+      - if: steps.commit.outputs.newest == 'true'
+        run: sleep 60
       - id: deployment
         if: steps.commit.outputs.newest == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
@@ -67,5 +72,5 @@ jobs:
             curl -sSf --compressed --max-time 10 -o online "$ADDRESS" && cmp -s online dist/index.html && exit 0
             sleep 10
           done
-          echo '::error::Five minutes after its publication, the page online is not the one that was tested.'
+          echo '::error::The page online is still not the one that was tested. Start this job again in a while.'
           exit 1

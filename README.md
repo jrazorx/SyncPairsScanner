@@ -48,7 +48,7 @@ If a rights holder asks for it, make the repository private the same day: **Sett
 
 Then check that its address no longer opens. A browser that has just shown the page can keep its own copy for ten minutes. The repository loses its stars, and the copies that other people made of it on GitHub, its forks, stay public.
 
-This is how it goes on GitHub's free plan. A paid plan lets a private repository have a site. There, first switch the workflows off in **Settings > Actions > General**, because the next one would publish the site again, then choose **Unpublish site** in **Settings > Pages**.
+This is how it goes on GitHub's free plan. A paid plan lets a private repository have a site: there, also choose **Unpublish site** in **Settings > Pages**.
 
 To bring the site back, make the repository public in the same place, and look at the source in **Settings > Pages** again. Then publish: **Actions > CI > Run workflow**, on `main`.
 

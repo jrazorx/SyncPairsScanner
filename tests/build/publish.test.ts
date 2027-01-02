@@ -60,11 +60,12 @@ describe('before the publication', () => {
   test('an older one publishes nothing, which is no failure', async () => {
     const { older, newest } = makeRepository('main');
     expect(await check(older)).toEqual({
-      failed: false, output: '', log: `::notice::Nothing is published: this page was built from ${older}, and main is now at ${newest}.\n`,
+      failed: false, output: '',
+      log: `::notice::Nothing is published: this page was built from ${older}, and main is now at ${newest}.\n`,
     });
   });
 
-  test('without an answer, or without main, it fails and publishes nothing', async () => {
+  test('without main, or from a private repository, which gives no answer, it fails and publishes nothing', async () => {
     const { newest } = makeRepository('other');
     expect(await check(newest)).toMatchObject({ failed: true, output: '' });
     expect(await check(newest, 'nowhere')).toMatchObject({ failed: true, output: '' });
@@ -91,9 +92,10 @@ describe('after the publication', { timeout: 30_000 }, () => {
     mkdirSync(join(folder, 'dist'));
     writeFileSync(join(folder, 'dist/index.html'), TESTED);
 
-    const { failed, log } = await run('Is the page online the one that was tested?', { ADDRESS: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` });
+    const { port } = server.address() as AddressInfo;
+    const { failed, log } = await run('Is the page online the one that was tested?', { ADDRESS: `http://127.0.0.1:${port}/` });
     server.close();
     expect(failed).toBe(fails);
-    expect(log).toBe(fails ? '::error::Five minutes after its publication, the page online is not the one that was tested.\n' : '');
+    expect(log).toBe(fails ? '::error::The page online is still not the one that was tested. Start this job again in a while.\n' : '');
   });
 });
