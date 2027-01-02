@@ -1,12 +1,6 @@
 // Opens a PNG in Node, without a library: 8 bits for each of red, green and blue, and for the opacity if it is there.
 import { inflateSync } from 'node:zlib';
-
-/** Four numbers for each pixel: red, green, blue and opacity. */
-export interface Picture {
-  readonly width: number;
-  readonly height: number;
-  readonly data: Uint8ClampedArray;
-}
+import type { Picture } from '../src/engine/index.ts';
 
 const SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 /** How many bytes a pixel takes, by kind of PNG: without its opacity, then with it. */
