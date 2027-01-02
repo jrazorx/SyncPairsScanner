@@ -1,7 +1,7 @@
 // The update job without its surroundings: copies of the two sources go in, the files of `data/` come out.
 import { readPng, type Picture } from '../drawing/read-png.ts';
 import {
-  AREAS, openReferenceData, packPoints, type Area, type Couple, type MadeFiles, type Pair, type Points,
+  AREAS, openMadeFiles, packPoints, type Couple, type MadeFiles, type Pair, type PictureArea, type Points,
 } from '../src/engine/reference.ts';
 import { compareRuns } from './changes.ts';
 import { readGame, type Game, type GamePair } from './game.ts';
@@ -109,7 +109,7 @@ function make(sources: Sources, previous?: MadeFiles): Made {
   }
   const couples = alike.map(([newer, older]): Couple => [newer.id, older.id]);
   const files: MadeFiles = { pairs: { gameVersion, pictures, added, alike: couples, pairs }, points, tracker: { pairs: tracked } };
-  const { changed, gone } = compareRuns(openReferenceData(files), previous && openReferenceData(previous), say);
+  const { changed, gone } = compareRuns(openMadeFiles(files), previous && openMadeFiles(previous), say);
   for (const pair of gone) report('gone', pair, 'SyncPairsTracker no longer lists it.');
   return { files, problems, changed };
 }
@@ -172,11 +172,11 @@ function idsOf(links: readonly Link[]): Map<Link, string> {
 class Album {
   /** The place of each picture, by name. */
   readonly #places = new Map<string, number>();
-  readonly #taken: Map<Area, Taken>[] = [];
-  readonly #areas: Area[];
+  readonly #taken: Map<PictureArea, Taken>[] = [];
+  readonly #areas: PictureArea[];
   readonly #open: (name: string) => Uint8Array | undefined;
 
-  constructor(open: (name: string) => Uint8Array | undefined, ...areas: Area[]) {
+  constructor(open: (name: string) => Uint8Array | undefined, ...areas: PictureArea[]) {
     this.#open = open;
     this.#areas = areas;
   }

@@ -1,7 +1,9 @@
 // Small copies of the two sources, written the way the real ones are. Every pair and every picture in them is made up.
 import { crc32, deflateSync } from 'node:zlib';
 import { expect } from 'vitest';
-import { openReferenceData, type MadeFiles, type Points, type ReferenceData, type Role, type Type } from '../../src/engine/reference.ts';
+import {
+  openReferenceData, type MadeFiles, type MadeOnce, type Mark, type Points, type ReferenceData, type Role, type Type,
+} from '../../src/engine/reference.ts';
 import { makeData, type Sources } from '../../update/make-data.ts';
 
 /** What the two sources know about a pair. They agree, until a test changes one of them. */
@@ -243,12 +245,27 @@ export const pointsOf = ({ size, colours, opaque }: Points, picture: number) =>
     return opaque[at] ? [...colours.subarray(at * 3, at * 3 + 3)] : null;
   });
 
+const mark = <Value>(value: Value, cells: number[], colours: number[]): Mark<Value> => ({ value, cells, colours });
+/** Sixteen by twelve cells for the icon of a role, and a few cells for the other marks. */
+export const madeOnce: MadeOnce = {
+  outline: [0, 50, 97.65],
+  marks: {
+    roles: (Object.keys(ROLES) as Role[]).map((role) => mark(role, [17, 191], [10, 20, 30, 40, 50, 60])),
+    types: Object.fromEntries(Object.keys(TYPES).map((type) => [type, type === 'Fairy' ? [204, 114, 146] : [1, 2, 3]])) as MadeOnce['marks']['types'],
+    digits: [],
+    header: [],
+    stars: { y: 24, at: [12, 27], width: 2, height: 2, cols: 1, rows: 1, marks: [mark('lit', [0], [250, 200, 40]), mark('unlit', [0], [90, 90, 90])] },
+    exStar: { x: 47, y: 23, width: 2, height: 2, cols: 1, rows: 1, marks: [] },
+    shapes: { x: -2, y: 93, width: 1, height: 1, cols: 1, rows: 1, marks: [], border: { cells: [0], hexagon: 221, swirl: 116 } },
+  },
+};
+
 /** Runs the job, and opens its files as the page does. `previous` holds the files of the run before. */
 export function run(sources: Sources, previous?: MadeFiles) {
   const made = makeData(sources, previous);
   if ('problem' in made) throw new Error(made.problem.text);
   const { points, ...json } = made.files;
-  return { ...made, data: openReferenceData({ points, ...(JSON.parse(JSON.stringify(json)) as typeof json) }) };
+  return { ...made, data: openReferenceData({ ...madeOnce, points, ...(JSON.parse(JSON.stringify(json)) as typeof json) }) };
 }
 
 /** The same, when nothing is wrong. */

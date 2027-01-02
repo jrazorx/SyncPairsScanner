@@ -1,5 +1,5 @@
 // Takes the reference points of a picture of the game.
-import type { Area } from '../src/engine/reference.ts';
+import type { PictureArea } from '../src/engine/reference.ts';
 import type { Picture } from '../drawing/read-png.ts';
 
 /** The colours of a picture at some cells of an area, as if the game had drawn it on a tile. */
@@ -13,7 +13,7 @@ export interface Taken {
 /** Under this mean opacity, what is behind the picture shows through. */
 const OPAQUE = 0.98;
 
-export function takePoints(picture: Picture, area: Area, cells: ArrayLike<number> = area.points): Taken {
+export function takePoints(picture: Picture, area: PictureArea, cells: ArrayLike<number> = area.points): Taken {
   const taken = { colours: new Uint8Array(cells.length * 3), opaque: new Uint8Array(cells.length) };
   const pixels = picture.width / area.picture.side; // in one unit
   const x = (area.x - area.picture.x) * pixels, y = (area.y - area.picture.y) * pixels;

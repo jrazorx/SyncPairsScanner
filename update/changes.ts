@@ -1,5 +1,5 @@
 // Compares the new data with that of the run before, pair by pair.
-import type { Pair, Points, ReferenceData, TrackedPair } from '../src/engine/reference.ts';
+import type { Pair, Points, MadeData, TrackedPair } from '../src/engine/reference.ts';
 import { FEW, SourceError } from './source.ts';
 
 /** What a pair never loses, and the source that says it. When many pairs do at once, the source is wrong. */
@@ -22,7 +22,7 @@ interface Known {
   all: string;
 }
 
-function know({ pairs, tracker, trainers, pokemon }: ReferenceData): Known[] {
+function know({ pairs, tracker, trainers, pokemon }: MadeData): Known[] {
   const points = ({ size, colours, opaque }: Points) => (picture: number) => [
     ...colours.subarray(picture * size * 3, (picture + 1) * size * 3), ...opaque.subarray(picture * size, (picture + 1) * size),
   ];
@@ -37,7 +37,7 @@ function know({ pairs, tracker, trainers, pokemon }: ReferenceData): Known[] {
  * `say` gives the name of a pair, and what is wrong with it if it has a problem.
  */
 export function compareRuns(
-  now: ReferenceData, before: ReferenceData | undefined, say: (pair: Pair) => string,
+  now: MadeData, before: MadeData | undefined, say: (pair: Pair) => string,
 ): { changed: string[]; gone: Pair[] } {
   const known = know(now), ids = new Map(known.map((is) => [is.pair.id, is])), numbers = new Map(known.map((is) => [is.tracked.number, is]));
   // When SyncPairsTracker corrects the game's number of a pair, its own number still says which one it is.

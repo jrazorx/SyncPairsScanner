@@ -11,29 +11,36 @@ export const TYPES = [
 export type Role = (typeof ROLES)[number];
 export type Type = (typeof TYPES)[number];
 
-/**
- * A rectangle of the tile where a picture of the game is compared, cut into cells. Lengths are in units, from the corner of
- * the tile, and a cell is known by its number, row after row.
- */
-export interface Area {
-  x: number;
-  y: number;
+/** A rectangle cut into cells. Lengths are in units, and a cell is known by its number, row after row. */
+export interface Grid {
   width: number;
   height: number;
   cols: number;
   rows: number;
-  /** Where the game draws the whole picture, which is a square. */
-  picture: { x: number; y: number; side: number };
-  /** The cells that nothing ever covers: no star, icon, frame nor band. */
-  free: readonly number[];
-  /** The reference points: one in five of them. */
+}
+
+/** A rectangle of the tile where a picture of the game is compared. It starts at `x` and `y`, from the corner of the tile. */
+export interface Area extends Grid {
+  x: number;
+  y: number;
+  /** The cells where the two are compared. */
   points: readonly number[];
 }
 
+/** The area of a trainer or of a Pokémon, where its reference points are. */
+export interface PictureArea extends Area {
+  /** Where the game draws the whole picture, which is a square. */
+  picture: { x: number; y: number; side: number };
+  /** The cells that nothing ever covers: no star, icon, frame nor band. The reference points are one in five of them. */
+  free: readonly number[];
+}
+
+const cellsOf = ({ cols, rows }: Pick<Grid, 'cols' | 'rows'>) => Array.from({ length: cols * rows }, (_, cell) => cell);
+
 /** `isFree` says whether nothing ever covers a place of the tile. */
-function area(bounds: Omit<Area, 'free' | 'points'>, isFree: (x: number, y: number) => boolean): Area {
+function area(bounds: Omit<PictureArea, 'free' | 'points'>, isFree: (x: number, y: number) => boolean): PictureArea {
   const { x, y, width, height, cols, rows } = bounds;
-  const free = Array.from({ length: rows * cols }, (_, cell) => cell).filter((cell) =>
+  const free = cellsOf(bounds).filter((cell) =>
     isFree(x + (((cell % cols) + 0.5) * width) / cols, y + ((Math.floor(cell / cols) + 0.5) * height) / rows));
   return { ...bounds, free, points: free.filter((cell) => ((cell % cols) + 2 * Math.floor(cell / cols)) % 5 === 0) };
 }
@@ -59,6 +66,8 @@ export const AREAS = {
     { x: 77, y: 82, width: 56, height: 34, cols: 19, rows: 11, picture: { x: 70.7, y: 71.8, side: 63.6 } },
     (x, y) => y > 84 + Math.abs(x - 105) * 0.55 && x > 79 && x < 126,
   ),
+  /** The icon of the role. */
+  role: { x: 6, y: 40, width: 32, height: 24, cols: 16, rows: 12, points: cellsOf({ cols: 16, rows: 12 }) } satisfies Area,
 };
 
 /** What is false or empty is left out. */
@@ -134,6 +143,63 @@ export interface TrackerFile {
   pairs: TrackedPair[];
 }
 
+export type Colour = [red: number, green: number, blue: number];
+
+/** A small drawing of the game, such as a digit. */
+export interface Mark<Value> {
+  value: Value;
+  /** The cells that are the same on every tile. All of them when this is left out. */
+  cells?: number[];
+  /** What each of these cells shows: how white it is, from 0 to 255, or its red, green and blue. */
+  colours: number[];
+}
+
+/** The marks that can be at one place of the screen. Exactly one of them is there. */
+export interface MarkSet<Value> extends Grid {
+  marks: Mark<Value>[];
+}
+
+/** The digits of the tiles, by how white they are. The game has two sets of them, depending on its language. */
+export interface TileDigits {
+  name: 'latin' | 'hans';
+  /** The digit of the move level or of the superawakening level, from 1 to 5: the part of it that no band covers. */
+  level: MarkSet<number> & { x: number; y: number };
+  /** One digit of the energy, on the band. The text is centred: `at` says where its digits start in `65/66`, then in `0/60`. */
+  energy: MarkSet<number> & { y: number; at: { used: number[]; cap: number[] }[] };
+}
+
+/** The digits of the number of pairs, by how white they are once its pale shape is turned black. They are centred in this shape. */
+export interface HeaderDigits extends MarkSet<number> {
+  name: 'latin' | 'ja' | 'hans';
+  /** The digits that the tiles have with them. */
+  tiles: TileDigits['name'];
+  /** From one digit to the next one, then how far they are from the middle of the shape, and from the top of its bar. */
+  pitch: number;
+  left: number;
+  top: number;
+}
+
+/** `marks.json`: what the game draws on every tile and on the header. Made once, from its fonts and its drawings. */
+export interface MarksFile {
+  /** The icon of each role, in the cells of its area. */
+  roles: Mark<Role>[];
+  /** The colour of the ring around the Pokémon. */
+  types: Record<Type, Colour>;
+  digits: TileDigits[];
+  header: HeaderDigits[];
+  /** The fourth star and the fifth one: the same drawing at two places. The first three are always lit. */
+  stars: MarkSet<'lit' | 'unlit'> & { y: number; at: [number, number] };
+  /** The letters of the EX star. A pair that cannot reach EX has none. */
+  exStar: MarkSet<'lit' | 'unlit'> & { x: number; y: number };
+  /** What holds the digit: a hexagon for the move level, a swirl for the superawakening level. */
+  shapes: MarkSet<'hexagon' | 'swirl'> & {
+    x: number;
+    y: number;
+    /** The cells that the dark border of the swirl crosses, and the brightness that they have in each shape. */
+    border: { cells: number[]; hexagon: number; swirl: number };
+  };
+}
+
 /** The reference points of several pictures, one picture after the other. */
 export interface Points {
   /** How many pictures there are, and how many points each one has: those of its area, in the same order. */
@@ -152,7 +218,15 @@ export interface MadeFiles {
   tracker: TrackerFile;
 }
 
-export interface ReferenceData {
+/** Those that it never touches. */
+export interface MadeOnce {
+  /** How many edges each place of a tile has, when many tiles are laid one over the other. */
+  outline: readonly number[];
+  marks: MarksFile;
+}
+
+/** What comes from the files of the update job. */
+export interface MadeData {
   /** The version of the game that the data goes up to, such as `2.76.0`. */
   gameVersion: string;
   /** In the order of SyncPairsTracker's list. */
@@ -167,7 +241,31 @@ export interface ReferenceData {
   tracker: TrackerFile;
 }
 
-export function openReferenceData({ pairs, points, tracker }: MadeFiles): ReferenceData {
+export interface ReferenceData extends MadeData {
+  outline: readonly number[];
+  /** The icons of the roles, in the order of `ROLES`. */
+  roles: Points;
+  /** The colour of the ring around the Pokémon. */
+  types: Readonly<Record<Type, Colour>>;
+  marks: Omit<MarksFile, 'roles' | 'types'>;
+}
+
+/** Opens all the files of `data/`, the JSON ones being parsed. */
+export function openReferenceData({ outline, marks: { roles, types, ...marks }, ...made }: MadeOnce & MadeFiles): ReferenceData {
+  const count = ROLES.length, every = AREAS.role.points, size = every.length;
+  const icons: Points = { count, size, colours: new Uint8Array(count * size * 3), opaque: new Uint8Array(count * size) };
+  for (const { value, cells = every, colours } of roles) {
+    const first = ROLES.indexOf(value) * size;
+    cells.forEach((cell, i) => {
+      icons.opaque[first + cell] = 1;
+      icons.colours.set(colours.slice(i * 3, i * 3 + 3), (first + cell) * 3);
+    });
+  }
+  return { outline, roles: icons, types, marks, ...openMadeFiles(made) };
+}
+
+/** The same with only the files of the update job, which compares them with those of the run before. */
+export function openMadeFiles({ pairs, points, tracker }: MadeFiles): MadeData {
   const { gameVersion, pictures, added, alike } = pairs;
   let at = 0;
   const next = (count: number, { points: { length: size } }: Area): Points => {
