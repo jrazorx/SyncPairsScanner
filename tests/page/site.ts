@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+/** Among the ports that a system gives, those that browsers refuse to open: https://fetch.spec.whatwg.org/#port-blocking */
+const REFUSED = [1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080];
+
 const PAGE = '<script>';
 const READER = '<script type="text/plain" id="reader">';
 
@@ -39,11 +42,18 @@ export async function serve(): Promise<Site> {
       held.push(() => answer.end(html.slice(stop)));
     } else answer.writeHead(404).end();
   });
-  // Port 0: the system gives a free one.
-  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
+  // Port 0: the system gives a free one. When browsers refuse it, the next one is taken.
+  const listen = () => new Promise<number>((ready) => {
+    server.listen(0, '127.0.0.1', () => ready((server.address() as AddressInfo).port));
+  });
+  let port = await listen();
+  while (REFUSED.includes(port)) {
+    await new Promise((closed) => server.close(closed));
+    port = await listen();
+  }
 
   return {
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
+    url: `http://127.0.0.1:${port}/`,
     requests,
     release: () => held.splice(0).forEach((send) => send()),
     close: () => new Promise((closed) => {
