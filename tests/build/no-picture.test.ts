@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { html } from './built-file.ts';
 
 /** The pictures drawn for the scanner. */
-const DRAWN = ['src/page/icon.svg'];
+const DRAWN = ['src/page/icon.svg', 'src/page/Instructions.svelte'];
 /** The only file that is not text: the colours of the reference points, as numbers. */
 const NUMBERS = 'data/points.bin';
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   // The first block: the button that picks the screenshots, and what each one shows.
+  import Instructions from './Instructions.svelte';
   import { state } from './scan.svelte.ts';
   import { texts } from './texts.ts';
 
@@ -11,6 +12,7 @@
 <section>
   <h2>{words.title}</h2>
   <button type="button" onclick={choose}>{screenshots.length ? words.add : words.choose}</button>
+  <Instructions />
   {#each state.scan.setAside as { file, reason }}
     <p>{words.setAside[reason](file)}</p>
   {/each}

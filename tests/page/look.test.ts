@@ -14,6 +14,7 @@ async function openFullPage(page: Page): Promise<void> {
   });
   await expect(page.getByRole('listitem')).toHaveCount(2);
   await expect(page.getByText('broken.png could not be opened.')).toBeVisible();
+  await page.getByText('How to take them').click(); // they folded once a screenshot was read
 }
 
 for (const [device, width, height] of [['phone', 320, 568], ['computer', 1440, 900]] as const) {
