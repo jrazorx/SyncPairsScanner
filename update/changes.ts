@@ -1,22 +1,55 @@
-// Compares the new data with that of the run before.
-import type { Pair, Points, ReferenceData } from '../src/engine/reference.ts';
+// Compares the new data with that of the run before, pair by pair.
+import type { Pair, Points, ReferenceData, TrackedPair } from '../src/engine/reference.ts';
+import { FEW, SourceError } from './source.ts';
 
-/** Everything about a pair, its pictures included. Their place among the points is no part of it. */
-function everything({ trainers, pokemon }: ReferenceData, { looks, stages, ...facts }: Pair): string {
+/** What a pair never loses, and the source that says it. When many pairs do at once, the source is wrong. */
+const KEPT: [source: string, loss: string, amount: (pair: Pair, tracked: TrackedPair) => number][] = [
+  ['SyncPairsTracker', 'are gone from its list', () => 1],
+  ['SyncPairsTracker or Pokebip', 'can no longer be read', ({ unread }) => Number(!unread)],
+  ['SyncPairsTracker', 'can no longer reach EX', ({ ex }) => Number(!!ex)],
+  ['Pokebip', 'have lost their EX Role', ({ exRole }) => Number(!!exRole)],
+  ['Pokebip', 'have lost their superawakening', ({ superawakening }) => Number(!!superawakening)],
+  ['SyncPairsTracker', 'have lost their superawakening in its list', (_, { superawakening }) => Number(!!superawakening)],
+  ['Pokebip', 'have lost their five-sided frame', ({ fiveSided }) => Number(!!fiveSided)],
+  ['Pokebip', 'have lost a picture', ({ looks, stages }) => looks.length + stages.length],
+];
+
+/** A pair in one of the two runs. */
+interface Known {
+  pair: Pair;
+  tracked: TrackedPair;
+  /** Everything about it, its pictures included. Their place among the points is no part of it. */
+  all: string;
+}
+
+function know({ pairs, tracker, trainers, pokemon }: ReferenceData): Known[] {
   const points = ({ size, colours, opaque }: Points) => (picture: number) => [
     ...colours.subarray(picture * size * 3, (picture + 1) * size * 3), ...opaque.subarray(picture * size, (picture + 1) * size),
   ];
-  return JSON.stringify([facts, looks.map(points(trainers)), stages.map(points(pokemon))]);
+  return pairs.map((pair, i) => {
+    const { looks, stages, ...facts } = pair;
+    return { pair, tracked: tracker.pairs[i], all: JSON.stringify([facts, looks.map(points(trainers)), stages.map(points(pokemon))]) };
+  });
 }
 
-/** The ids of the pairs that are new, or of which something changed. */
-export function changedPairs(now: ReferenceData, before?: ReferenceData): string[] {
-  const known = new Map(before?.pairs.map((pair) => [pair.id, everything(before, pair)]));
-  return now.pairs.filter((pair) => known.get(pair.id) !== everything(now, pair)).map((pair) => pair.id);
-}
-
-/** The pairs that are no longer there. When SyncPairsTracker corrects the game's number of a pair, its own number still says which one it is. */
-export function gonePairs(now: ReferenceData, before: ReferenceData): Pair[] {
-  const ids = new Set(now.pairs.map((pair) => pair.id)), numbers = new Set(now.tracker.pairs.map((pair) => pair.number));
-  return before.pairs.filter((pair, i) => !ids.has(pair.id) && !numbers.has(before.tracker.pairs[i].number));
+/**
+ * Names the pairs that are new or changed, and gives those that are gone. Stops everything when too many lost something.
+ * `say` gives the name of a pair, and what is wrong with it if it has a problem.
+ */
+export function compareRuns(
+  now: ReferenceData, before: ReferenceData | undefined, say: (pair: Pair) => string,
+): { changed: string[]; gone: Pair[] } {
+  const known = know(now), ids = new Map(known.map((is) => [is.pair.id, is])), numbers = new Map(known.map((is) => [is.tracked.number, is]));
+  // When SyncPairsTracker corrects the game's number of a pair, its own number still says which one it is.
+  const steps = (before ? know(before) : []).map((was) => ({ was, is: ids.get(was.pair.id) ?? numbers.get(was.tracked.number) }));
+  for (const [source, loss, amount] of KEPT) {
+    const left = (it?: Known) => (it ? amount(it.pair, it.tracked) : 0);
+    const lost = steps.filter(({ was, is }) => left(is) < left(was));
+    if (lost.length > FEW) throw new SourceError(source, `${lost.length} pairs ${loss}. The first one is ${say((lost[0].is ?? lost[0].was).pair)}`);
+  }
+  const same = new Set(steps.filter(({ was, is }) => was.all === is?.all).map(({ is }) => is));
+  return {
+    changed: known.filter((is) => !same.has(is)).map(({ pair }) => pair.id),
+    gone: steps.filter(({ is }) => !is).map(({ was }) => was.pair),
+  };
 }

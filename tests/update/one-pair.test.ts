@@ -22,7 +22,7 @@ test.for([
   const { data, problems } = run(sources);
 
   expect(problems).toEqual([
-    { key: 'picture:10100000000', text: 'Ada (Summer 2031) & Mossling: ch0101_00_ada_expose is missing, or is not a picture.' },
+    { key: 'picture:10100000000', text: 'Ada (Summer 2031) & Mossling: Pokebip has no right picture of ch0101_00_ada_expose.' },
   ]);
   expect(data.pairs.map((p) => p.trainer)).toEqual(['Ada', 'Otto']);
   expect(unread(data)).toEqual(['10100000000']);

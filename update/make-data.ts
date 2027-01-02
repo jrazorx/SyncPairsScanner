@@ -3,11 +3,11 @@ import { readPng, type Picture } from '../drawing/read-png.ts';
 import {
   AREAS, openReferenceData, packPoints, type Area, type Couple, type MadeFiles, type Pair, type Points,
 } from '../src/engine/reference.ts';
-import { changedPairs, gonePairs } from './changes.ts';
+import { compareRuns } from './changes.ts';
 import { readGame, type Game, type GamePair } from './game.ts';
 import { compareAll } from './look-alikes.ts';
 import { takePoints, type Taken } from './points.ts';
-import { SourceError, type Copy } from './source.ts';
+import { FEW, SourceError, type Copy } from './source.ts';
 import { readList, type ListedPair } from './tracker.ts';
 
 export interface Sources {
@@ -67,7 +67,7 @@ function make(sources: Sources, previous?: MadeFiles): Made {
     if (disagreement) report('disagreement', named, `the sources disagree. ${disagreement}`);
     const { player, role, exRole, type, stars, exFrom, superawakening, fiveSided, looks, stages, forms } = said;
     const trainer = placesIn(trainers, listed.ex ? looks : looks.slice(0, 1)), pokemonStages = placesIn(pokemon, stages);
-    if (missing.length) report('picture', named, `${missing.join(', ')} is missing, or is not a picture.`);
+    if (missing.length) report('picture', named, `Pokebip has no right picture of ${missing.join(', ')}.`);
     return {
       ...named,
       ...(isShared(nameOf(listed)) && { released: listed.released }),
@@ -86,6 +86,12 @@ function make(sources: Sources, previous?: MadeFiles): Made {
       ...((odd || listed.oddNumber || missing.length) && { unread: true }),
     };
   });
+  const say = (pair: Pair) => problems.find(({ key }) => key.endsWith(`:${pair.id}`))?.text ?? `${nameOf(pair)}.`;
+  const unlike = pairs.filter((pair, i) => pair.role !== list[i].role || pair.type !== list[i].type || pair.stars !== list[i].stars);
+  if (unlike.length > FEW) {
+    const text = `they disagree on the role, the type or the stars of ${unlike.length} pairs. The first one is ${say(unlike[0])}`;
+    throw new SourceError('SyncPairsTracker or Pokebip', text);
+  }
   const tracked = links.map((link) => ({
     id: ids.get(link)!,
     number: link.listed.number,
@@ -103,9 +109,9 @@ function make(sources: Sources, previous?: MadeFiles): Made {
   }
   const couples = alike.map(([newer, older]): Couple => [newer.id, older.id]);
   const files: MadeFiles = { pairs: { gameVersion, pictures, added, alike: couples, pairs }, points, tracker: { pairs: tracked } };
-  const now = openReferenceData(files), before = previous && openReferenceData(previous);
-  for (const pair of before ? gonePairs(now, before) : []) report('gone', pair, 'SyncPairsTracker no longer lists it.');
-  return { files, problems, changed: changedPairs(now, before) };
+  const { changed, gone } = compareRuns(openReferenceData(files), previous && openReferenceData(previous), say);
+  for (const pair of gone) report('gone', pair, 'SyncPairsTracker no longer lists it.');
+  return { files, problems, changed };
 }
 
 type Named = Pick<Pair, 'id' | 'trainer' | 'outfit' | 'pokemon'>;
