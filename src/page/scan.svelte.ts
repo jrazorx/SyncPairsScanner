@@ -1,6 +1,7 @@
 // The state of the page: one scan.
 import type { ScreenshotReading } from '../engine/index.ts';
 import { readFile, type FileReading } from '../reading/index.ts';
+import { startingLanguage, type GameLanguage } from './game-language.ts';
 
 /** What was given, and nothing that can be worked out from it. It is never changed, only replaced. */
 export interface Scan {
@@ -14,6 +15,8 @@ class State {
   scan: Scan = $state.raw({ screenshots: [], setAside: [] });
   /** The address of the small picture of each screenshot, by its number. */
   strips: Record<number, string> = $state.raw({});
+  /** The language of the player's game. It is a choice about the page, and no part of the scan. */
+  gameLanguage: GameLanguage = $state(startingLanguage(navigator.languages));
   #last = 0;
 
   /** Each screenshot joins the scan as soon as it is read. */
