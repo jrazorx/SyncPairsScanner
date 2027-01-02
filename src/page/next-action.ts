@@ -12,6 +12,7 @@ export interface Action {
 
 const LINES: ((state: PageState) => Action | null)[] = [
   ({ reading }) => reading && { text: texts.bar.reading(reading.done + 1, reading.of), share: reading.done / reading.of },
+  ({ picker }) => (picker === 'open' ? { text: texts.bar.waiting } : null),
   ({ scan }) => (scan.screenshots.length ? null : { text: texts.screenshots.choose, tap: 'choose' }),
 ];
 

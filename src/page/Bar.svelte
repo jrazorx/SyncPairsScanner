@@ -11,6 +11,8 @@
   <div>
     {#if action.tap}
       <button type="button" onclick={taps[action.tap]}>{action.text}</button>
+    {:else if action.share === undefined}
+      <p>{action.text}</p>
     {:else}
       <label>{action.text}<progress value={action.share}></progress></label>
     {/if}

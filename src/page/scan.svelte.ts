@@ -17,12 +17,15 @@ class State {
   scan: Scan = $state.raw({ screenshots: [], setAside: [] });
   /** The address of the small picture of each screenshot, by its number. */
   strips: Record<number, string> = $state.raw({});
+  /** The browser's picker: open, or closed without any picture. Otherwise, there is nothing to say about it. */
+  picker: 'open' | 'empty' | null = $state.raw(null);
   /** While files are read: how many are done, and how many there are in all. */
   reading: { done: number; of: number } | null = $state.raw(null);
   #last = 0;
 
   /** Each screenshot joins the scan as soon as it is read. */
   add(files: File[]): void {
+    this.picker = null;
     const { done, of } = this.reading ?? { done: 0, of: 0 };
     this.reading = { done, of: of + files.length };
     for (const file of files) {
