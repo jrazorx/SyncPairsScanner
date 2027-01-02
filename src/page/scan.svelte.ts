@@ -1,6 +1,7 @@
 // The state of the page: one scan.
 import type { ScreenshotReading } from '../engine/index.ts';
 import { readFile, type FileReading, type Problem } from '../reading/index.ts';
+import { startingLanguage, type GameLanguage } from './game-language.ts';
 
 /** What was given, and nothing that can be worked out from it. It is never changed, only replaced. */
 export interface Scan {
@@ -21,6 +22,8 @@ class State {
   picker: 'open' | 'empty' | null = $state.raw(null);
   /** While files are read: how many are done, and how many there are in all. */
   reading: { done: number; of: number } | null = $state.raw(null);
+  /** The language of the player's game. It is a choice about the page, and no part of the scan. */
+  gameLanguage: GameLanguage = $state(startingLanguage(navigator.languages));
   #last = 0;
 
   /** Each screenshot joins the scan as soon as it is read. */

@@ -14,6 +14,22 @@ export const texts = {
       'cannot be read': (file: string) => `${file} could not be read.`,
     },
   },
+  instructions: {
+    title: 'How to take them',
+    language: 'My game is in',
+    open: 'Open the EX Role tab, with no filter, and scroll to the very top.',
+    tabs: (exRole: string, syncGrid: string) => 'The tabs are in two rows at the bottom of the screen. '
+      + `${exRole} is the last tab of the first row, and ${syncGrid} the first tab of the second row.`,
+    repeat: 'Take a screenshot, scroll a little less than one screen, and repeat down to the last pair. '
+      + 'The last whole row must show again at the top of the next screenshot.',
+    overlap: 'The last whole row of a screenshot is also the top row of the next one.',
+    twoScreenshots: ['Screenshot 1', 'Screenshot 2'],
+    untilTheEnd: 'Until the end, do not upgrade a pair, get a new one or change the sort.',
+    whole: 'Do not crop the pictures.',
+    optional: 'Optional:',
+    sameThere: 'do the same on the Sync Grid tab, for the energy caps.',
+    iPhone: 'On an iPhone, tap Done once and wait: nothing moves at first.',
+  },
   bar: {
     waiting: 'Waiting for your pictures',
     reading: (now: number, of: number) => `Reading ${now} of ${of}`,

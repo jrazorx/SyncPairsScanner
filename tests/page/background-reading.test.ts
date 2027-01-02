@@ -12,9 +12,12 @@ const screenshots = (count: number, first = 1): Record<string, DrawnScreenshot> 
   Object.fromEntries(Array.from({ length: count }, (_, i) => [`Screenshot_${first + i}.png`, drawn[(first + i) % drawn.length]]))
 );
 
+/** What the page shows of each screenshot. The steps of the instructions are a list too. */
+const shownOn = (page: Page) => page.getByRole('listitem').filter({ hasText: '.png' });
+
 /** Checks that the page shows each of them with its own tiles, in the order in which they were picked. */
 async function expectAll(page: Page, picked: Record<string, DrawnScreenshot>): Promise<void> {
-  const shown = page.getByRole('listitem'), files = Object.entries(picked);
+  const shown = shownOn(page), files = Object.entries(picked);
   await expect(shown).toHaveCount(files.length, { timeout: 25_000 }); // on a computer that does many other things
   await expect(shown.getByRole('heading')).toHaveText(files.map(([name]) => name));
   await expect(shown.getByText(/^\d+ tiles?$/)).toHaveText(files.map(([, { tiles }]) => (tiles.length === 1 ? '1 tile' : `${tiles.length} tiles`)));
@@ -103,7 +106,7 @@ test('a screenshot that takes longer does not stop the others, and keeps its pla
   test.skip(!await canvasInWorkers(page), 'one Worker reads them all, one after the other');
   const answer = await slowDown(page);
   await pick(page, screenshots(6));
-  await expect(page.getByRole('listitem')).toHaveCount(5);
+  await expect(shownOn(page)).toHaveCount(5);
   await expect(page.getByText('Reading 6 of 6')).toBeVisible();
   await answer(1);
   await expectAll(page, screenshots(6));
@@ -141,7 +144,7 @@ test('when the reader cannot start, every screenshot is named, and the page wait
   await pick(page, screenshots(6));
   await expect(page.getByText(/^Screenshot_\d\.png could not be read\.$/)).toHaveCount(6);
   await expect(page.getByText(/^Reading/)).toHaveCount(0);
-  await expect(page.getByRole('listitem')).toHaveCount(0);
+  await expect(shownOn(page)).toHaveCount(0);
   complaints.length = 0;
 });
 

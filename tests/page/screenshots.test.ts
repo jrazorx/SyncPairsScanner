@@ -61,7 +61,7 @@ test('the same tiles show in a browser that has no canvas in a Worker', async ({
 test('screenshots picked before the reader has arrived are read as soon as it is there', async ({ page, site }) => {
   await page.goto('/held/reader', { waitUntil: 'commit' });
   await pick(page, screenshots);
-  await expect(page.getByRole('listitem')).toHaveCount(0);
+  await expect(page.getByRole('listitem').filter({ hasText: '.png' })).toHaveCount(0);
   site.release();
   await expectTiles(page, screenshots);
 });
