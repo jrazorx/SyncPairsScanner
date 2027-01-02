@@ -19,7 +19,7 @@ export const test = base.extend<Fixtures>({
   },
   baseURL: async ({ site }, use) => use(site.url),
   complaints: [
-    async ({ context, page, site }, use) => {
+    async ({ context, page, site }, use, testInfo) => {
       const complaints: string[] = [];
       context.on('request', (request) => {
         const url = request.url(), own = request.isNavigationRequest() && url.startsWith(site.url);
@@ -32,7 +32,9 @@ export const test = base.extend<Fixtures>({
         (window as unknown as { sayRefused(what: string): void }).sayRefused(`${effectiveDirective} ${blockedURI}`);
       }));
       await use(complaints);
-      expect(complaints, 'seen by the guard of every test').toEqual([]);
+      // After a failure, Playwright adds a style to take its picture of the page, and the policy refuses it in WebKit.
+      const own = testInfo.status === 'passed' ? complaints : complaints.filter((complaint) => !complaint.includes('style'));
+      expect(own, 'seen by the guard of every test').toEqual([]);
     },
     { auto: true },
   ],
