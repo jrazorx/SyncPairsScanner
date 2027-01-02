@@ -98,6 +98,7 @@ class Reader {
       return await this.#ask({ bitmap }, [bitmap]) as FileReading;
     } finally {
       URL.revokeObjectURL(address);
+      image.removeAttribute('src'); // otherwise, Firefox keeps the picture in memory long after
     }
   }
 

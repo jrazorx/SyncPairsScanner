@@ -160,9 +160,9 @@ test('when the reader cannot start, every screenshot is named, and the page wait
   complaints.length = 0;
 });
 
-/** Runs on the page or in a Worker: keeps every canvas on which a picture is drawn. */
-function keepCanvases(): void {
-  const kept = new Set<HTMLCanvasElement | OffscreenCanvas>();
+/** Runs on the page or in a Worker: keeps every image that is opened, and every canvas on which a picture is drawn. */
+function keepHolders(): void {
+  const kept = new Set<HTMLImageElement | HTMLCanvasElement | OffscreenCanvas>();
   Object.assign(globalThis, { kept });
   for (const name of ['CanvasRenderingContext2D', 'OffscreenCanvasRenderingContext2D'] as const) {
     if (!(name in globalThis)) continue;
@@ -172,18 +172,26 @@ function keepCanvases(): void {
       (draw as (...given: unknown[]) => void).apply(this, given);
     };
   }
+  if (!('HTMLImageElement' in globalThis)) return;
+  const { prototype } = HTMLImageElement, open = prototype.decode;
+  prototype.decode = function () {
+    kept.add(this);
+    return open.call(this);
+  };
 }
 
-/** Runs where `keepCanvases` ran: the size of each one. */
-const sizes = () => [...(globalThis as unknown as { kept: Set<HTMLCanvasElement> }).kept].map(({ width, height }) => [width, height]);
+/** Runs where `keepHolders` ran: the size of what each one holds now. */
+const sizes = () => [...(globalThis as unknown as { kept: Set<HTMLImageElement | HTMLCanvasElement> }).kept].map((holder) => (
+  'naturalWidth' in holder ? [holder.naturalWidth, holder.naturalHeight] : [holder.width, holder.height]
+));
 
 for (const path of ['/', '/no-canvas']) {
-  test(`once screenshots are read, no canvas keeps its memory, at ${path}`, async ({ page }) => {
-    await page.addInitScript(keepCanvases);
+  test(`once screenshots are read, no canvas and no image keeps their memory, at ${path}`, async ({ page }) => {
+    await page.addInitScript(keepHolders);
     await openWithCores(page, 2, path);
     await expect.poll(() => page.workers().length).toBe(1);
     const [worker] = page.workers();
-    await worker.evaluate(keepCanvases);
+    await worker.evaluate(keepHolders);
     await pick(page, screenshots(3));
     await expectAll(page, screenshots(3));
     const left = [...await page.evaluate(sizes), ...await worker.evaluate(sizes)];
