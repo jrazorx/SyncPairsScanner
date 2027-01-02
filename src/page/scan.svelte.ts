@@ -18,15 +18,15 @@ class State {
 
   /** Each screenshot joins the scan as soon as it is read. */
   add(files: File[]): void {
-    for (const file of files) void readFile(file).then((result) => this.#join(file.name, result));
+    for (const file of files) void readFile(file).then((found) => this.#join(file.name, found));
   }
 
-  #join(file: string, result: FileReading): void {
-    if ('problem' in result) {
-      this.scan = { ...this.scan, setAside: [...this.scan.setAside, { file, reason: result.problem }] };
+  #join(file: string, found: FileReading): void {
+    if ('problem' in found) {
+      this.scan = { ...this.scan, setAside: [...this.scan.setAside, { file, reason: found.problem }] };
       return;
     }
-    const { reading, strip } = result, id = ++this.#last;
+    const { reading, strip } = found, id = ++this.#last;
     if (strip) this.strips = { ...this.strips, [id]: URL.createObjectURL(strip) };
     this.scan = { ...this.scan, screenshots: [...this.scan.screenshots, { id, file, reading }] };
   }
