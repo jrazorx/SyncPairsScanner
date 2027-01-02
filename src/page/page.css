@@ -2,3 +2,7 @@
 :root {
   color-scheme: light dark;
 }
+
+.started #old {
+  display: none;
+}

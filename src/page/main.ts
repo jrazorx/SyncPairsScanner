@@ -4,5 +4,5 @@ import App from './App.svelte';
 import './page.css';
 
 mount(App, { target: document.getElementById('app')! });
-// Last, because an older browser may stop anywhere before.
-document.getElementById('old')!.remove();
+// Takes away the message for older browsers. Last, because one of them may stop anywhere before.
+document.documentElement.classList.add('started');

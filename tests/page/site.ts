@@ -3,19 +3,20 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+const PAGE = '<script>';
 const READER = '<script type="text/plain" id="reader">';
 
 export interface Site {
   readonly url: string;
   /** Everything that was asked, as `GET /`. */
   readonly requests: string[];
-  /** Sends the end of the file to the pages that wait for it at `/held`. */
+  /** Sends the end of the file to the pages that wait for it, at `/held/page` or `/held/reader`. */
   release(): void;
   close(): Promise<void>;
 }
 
 export async function serve(): Promise<Site> {
-  const html = readFileSync(new URL('../../dist/index.html', import.meta.url), 'utf8'), reader = html.indexOf(READER);
+  const html = readFileSync(new URL('../../dist/index.html', import.meta.url), 'utf8');
   const pages: Record<string, string> = {
     '/': html,
     // What the browser would let through without the policy.
@@ -23,6 +24,8 @@ export async function serve(): Promise<Site> {
     // Safari before iOS 16.4, which has no canvas in a Worker. The policy says nothing of the reader's text.
     '/no-canvas': html.replace(READER, `${READER}delete self.OffscreenCanvas;`),
   };
+  /** A slow network, without waiting for any given time: what comes from there on only leaves after `release()`. */
+  const stops: Record<string, string> = { '/held/page': PAGE, '/held/reader': READER };
   const requests: string[] = [], held: (() => void)[] = [];
 
   const server = createServer((request, answer) => {
@@ -30,10 +33,10 @@ export async function serve(): Promise<Site> {
     requests.push(`${request.method} ${path}`);
     answer.setHeader('content-type', 'text/html; charset=utf-8');
     if (path in pages) answer.end(pages[path]);
-    else if (path === '/held') {
-      // A slow network, without waiting for any given time: the reader and the data only come after `release()`.
-      answer.write(html.slice(0, reader));
-      held.push(() => answer.end(html.slice(reader)));
+    else if (path in stops) {
+      const stop = html.indexOf(stops[path]);
+      answer.write(html.slice(0, stop));
+      held.push(() => answer.end(html.slice(stop)));
     } else answer.writeHead(404).end();
   });
   // Port 0: the system gives a free one.
