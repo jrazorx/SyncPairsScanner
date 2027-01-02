@@ -11,6 +11,7 @@
   --fill: light-dark(#0b5c6a, #27808e);
   --fill-low: light-dark(#06404b, #17606d);
   --star: #ffd23e;
+  --star-soft: light-dark(#fff3c4, #40381a);
   /* The margins of the one column, which is 600 pixels wide in the middle of a large screen. */
   --side: max(18px, 50% - 300px);
 }
@@ -82,6 +83,13 @@ a {
 :focus-visible {
   outline: 3px solid var(--teal);
   outline-offset: 2px;
+}
+
+/* A message that the player should not miss. */
+.note {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--star-soft);
 }
 
 header {

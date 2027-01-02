@@ -1,23 +1,25 @@
-// Turns a picture into the bytes of a PNG file, as a phone would give it: red, green and blue, 8 bits each.
+// Turns a picture into the bytes of a PNG file, as a phone would give it: red, green and blue, 8 bits each, or 16 as an
+// iPhone does for an HDR screenshot.
 import { crc32, deflateSync } from 'node:zlib';
 import type { Picture } from '../src/engine/index.ts';
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 
-export function writePng({ width, height, data }: Picture): Buffer {
+export function writePng({ width, height, data }: Picture, bits: 8 | 16 = 8): Buffer {
   const head = Buffer.alloc(13);
   head.writeUInt32BE(width, 0);
   head.writeUInt32BE(height, 4);
-  head.set([8, 2], 8); // 8 bits, and 2 for red, green and blue
+  head.set([bits, 2], 8); // 2 for red, green and blue
 
   // Each line starts with the number of its filter: 0, none.
-  const across = 1 + width * 3, lines = Buffer.alloc(across * height);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const from = (y * width + x) * 4, to = y * across + 1 + x * 3;
-      lines[to] = data[from];
-      lines[to + 1] = data[from + 1];
-      lines[to + 2] = data[from + 2];
+  // On 16 bits, a colour is written twice: 0xABAB is as bright there as 0xAB on 8 bits.
+  const times = bits / 8, lines = Buffer.alloc((1 + width * 3 * times) * height);
+  for (let y = 0, from = 0, to = 0; y < height; y++) {
+    to++;
+    for (let x = 0; x < width; x++, from += 4) {
+      for (let i = 0; i < times; i++) lines[to++] = data[from];
+      for (let i = 0; i < times; i++) lines[to++] = data[from + 1];
+      for (let i = 0; i < times; i++) lines[to++] = data[from + 2];
     }
   }
   return Buffer.concat([

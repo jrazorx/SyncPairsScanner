@@ -1,6 +1,7 @@
 // Picking screenshots, and seeing their tiles.
 import type { Locator, Page } from '@playwright/test';
 import { drawScreenshot, type DrawnScreenshot } from '../../drawing/screenshot.ts';
+import { writePng } from '../../drawing/write-png.ts';
 import { expect, test } from './fixtures.ts';
 import { pick } from './player.ts';
 
@@ -74,6 +75,18 @@ for (const path of ['/', '/no-canvas']) {
   });
 }
 
+test('a file that gave nothing is named above the instructions, and below them once a screenshot was read', async ({ page }) => {
+  const named = page.getByText('broken.png could not be opened.'), instructions = page.getByText('How to take them');
+  const height = async (shown: Locator) => (await shown.boundingBox())!.y;
+  await page.goto('/');
+  await pick(page, { 'broken.png': Buffer.from('not a picture') });
+  await expect(named).toBeVisible();
+  expect(await height(named)).toBeLessThan(await height(instructions));
+  await pick(page, { 'wide.png': screenshots['wide.png'] });
+  await expect(page.getByRole('listitem').filter({ hasText: 'wide.png' })).toBeVisible();
+  expect(await height(named)).toBeGreaterThan(await height(instructions));
+});
+
 test('a picture without any tile says so', async ({ page }) => {
   await page.goto('/');
   await pick(page, { 'menu.png': drawScreenshot({ shape: 'phone', width: 720, pairs: 0 }), ...screenshots });
@@ -93,3 +106,28 @@ test('the name of a file is only ever shown as text', async ({ page }) => {
   await expect(page.locator('img')).toHaveCount(1);
   await expect(page.locator('b')).toHaveCount(0);
 });
+
+for (const path of ['/', '/no-canvas']) {
+  test(`an HDR screenshot, with 16 bits for each colour, is read like the others, at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await pick(page, { ...screenshots, 'hdr.png': writePng(screenshots['phone.png'].picture, 16) });
+    await expectTiles(page, { ...screenshots, 'hdr.png': screenshots['phone.png'] });
+  });
+}
+
+for (const path of ['/', '/no-canvas']) {
+  // A private tab of an iPhone gives a wrong one, and nothing says that the screenshots come from this device.
+  test(`only the size of the pictures counts, and the page never asks for the one of the screen, at ${path}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const asked: string[] = [], given = { screen: { width: 414, height: 896 }, devicePixelRatio: 3 };
+      Object.assign(window, { asked });
+      for (const [name, value] of Object.entries(given)) {
+        Object.defineProperty(window, name, { get: () => (asked.push(name), value) });
+      }
+    });
+    await page.goto(path);
+    await pick(page, screenshots);
+    await expectTiles(page, screenshots);
+    expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual([]);
+  });
+}
