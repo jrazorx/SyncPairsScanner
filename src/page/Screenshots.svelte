@@ -24,3 +24,33 @@
     {/each}
   </ul>
 </section>
+
+<style>
+  ul {
+    display: grid;
+    gap: 12px;
+  }
+
+  li {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px 14px;
+    border-radius: 16px;
+    background: var(--panel);
+  }
+
+  h3,
+  p {
+    overflow-wrap: anywhere; /* the name of a file may be long, without any space */
+  }
+
+  li p {
+    color: var(--soft);
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+    border-radius: 12px;
+  }
+</style>

@@ -1,8 +1,122 @@
-/* The look of the page, shared by all its blocks. */
+/* The look of the page, shared by its blocks: colours, letters, buttons and the one column. A block adds what is its own. */
 :root {
   color-scheme: light dark;
+  --ground: light-dark(#ffffff, #0f2126);
+  --panel: light-dark(#e8f3f0, #1a3138);
+  --line: light-dark(#c9ddd9, #31505a);
+  --ink: light-dark(#0f2a30, #eef7f5);
+  --soft: light-dark(#4d676d, #a9c2c4);
+  --teal: light-dark(#0b5c6a, #8edbe0);
+  /* White letters stand on it. */
+  --fill: light-dark(#0b5c6a, #27808e);
+  --fill-low: light-dark(#06404b, #17606d);
+  --star: #ffd23e;
+  /* The margins of the one column, which is 600 pixels wide in the middle of a large screen. */
+  --side: max(18px, 50% - 300px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 500 16px/1.5 ui-rounded, 'Segoe UI', Roboto, system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, h3, p, ul {
+  margin: 0;
+}
+
+h1, h2, h3 {
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+h1 {
+  font-size: 28px;
+}
+
+h2 {
+  font-size: 22px;
+}
+
+h3 {
+  font-size: 16px;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+button {
+  min-height: 48px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--teal);
+  box-shadow: 0 3px 0 var(--line);
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+button:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--line);
+}
+
+:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+
+header {
+  display: grid;
+  gap: 8px;
+  padding: 14px var(--side) 24px;
+  background: var(--fill);
+  color: #fff;
+}
+
+header p:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--star);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+#old {
+  padding: 24px var(--side);
+  font-weight: 700;
 }
 
 .started #old {
   display: none;
+}
+
+/* Its blocks stand in the column as if it were not there. */
+#app {
+  display: contents;
+}
+
+main {
+  flex: 1;
+}
+
+section {
+  display: grid;
+  gap: 12px;
+  padding: 24px var(--side);
 }
