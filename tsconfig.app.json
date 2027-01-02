@@ -5,7 +5,7 @@
     "target": "es2022",
     /* iOS 15.5 has nothing newer: this refuses `toSorted`, `Object.groupBy` and the like while you type. */
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["svelte"],
+    "types": ["svelte", "vite/client"],
     "noEmit": true,
 
     /* Node runs the engine as it is: imports carry `.ts`, and types are only erased. */

@@ -1,0 +1,49 @@
+// Serves the built file on a free port, over http as GitHub Pages does, and writes down every request.
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+const READER = '<script type="text/plain" id="reader">';
+
+export interface Site {
+  readonly url: string;
+  /** Everything that was asked, as `GET /`. */
+  readonly requests: string[];
+  /** Sends the end of the file to the pages that wait for it at `/held`. */
+  release(): void;
+  close(): Promise<void>;
+}
+
+export async function serve(): Promise<Site> {
+  const html = readFileSync(new URL('../../dist/index.html', import.meta.url), 'utf8'), reader = html.indexOf(READER);
+  const pages: Record<string, string> = {
+    '/': html,
+    // What the browser would let through without the policy.
+    '/no-policy': html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, ''),
+  };
+  const requests: string[] = [], held: (() => void)[] = [];
+
+  const server = createServer((request, answer) => {
+    const path = request.url!;
+    requests.push(`${request.method} ${path}`);
+    answer.setHeader('content-type', 'text/html; charset=utf-8');
+    if (path in pages) answer.end(pages[path]);
+    else if (path === '/held') {
+      // A slow network, without waiting for any given time: the reader and the data only come after `release()`.
+      answer.write(html.slice(0, reader));
+      held.push(() => answer.end(html.slice(reader)));
+    } else answer.writeHead(404).end();
+  });
+  // Port 0: the system gives a free one.
+  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
+
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
+    requests,
+    release: () => held.splice(0).forEach((send) => send()),
+    close: () => new Promise((closed) => {
+      server.close(() => closed());
+      server.closeAllConnections();
+    }),
+  };
+}
