@@ -1,17 +1,10 @@
 // Picking screenshots, and seeing their tiles.
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { drawScreenshot, type DrawnScreenshot } from '../../drawing/screenshot.ts';
-import { writePng } from '../../drawing/write-png.ts';
 import { expect, test } from './fixtures.ts';
+import { pick } from './player.ts';
 
 const GROUND = [240, 249, 249];
-
-/** Picks files as a player does, with the first button of the page. */
-async function pick(page: Page, files: { name: string; buffer: Buffer }[]): Promise<void> {
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Choose your screenshots' }).first().click();
-  await (await chooser).setFiles(files.map((file) => ({ mimeType: 'image/png', ...file })));
-}
 
 /** What should be at each place of the rows that are shown: the colour of a tile, or the background where there is none. */
 function places({ tiles }: DrawnScreenshot): number[][] {
@@ -41,7 +34,7 @@ test('picking several screenshots shows the tiles of each one', async ({ page })
     'tablet.png': drawScreenshot({ shape: 'tablet', width: 1536, pairs: 22 }),
   };
   await page.goto('/');
-  await pick(page, Object.entries(screenshots).map(([name, { picture }]) => ({ name, buffer: writePng(picture) })));
+  await pick(page, screenshots);
 
   for (const [name, drawn] of Object.entries(screenshots)) {
     const screenshot = page.getByRole('listitem').filter({ hasText: name });
