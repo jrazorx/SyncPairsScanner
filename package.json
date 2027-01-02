@@ -1,0 +1,29 @@
+{
+  "name": "syncpairsscanner",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Reads a player's Pokémon Masters EX sync pairs from screenshots of the game, and produces a tracker save to import on SyncPairsTracker.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json",
+    "test": "vitest run --project engine --project update"
+  },
+  "dependencies": {
+    "svelte": "5.63.0"
+  },
+  "devDependencies": {
+    "@fast-check/vitest": "0.6.2",
+    "@playwright/test": "1.66.1",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@tsconfig/svelte": "5.0.9",
+    "@types/node": "24.19.5",
+    "fast-check": "4.11.1",
+    "svelte-check": "4.8.2",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

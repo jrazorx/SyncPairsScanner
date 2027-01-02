@@ -3,3 +3,16 @@
 
 # Copies de travail temporaires des agents
 /.claude/worktrees/
+
+# Packages
+node_modules/
+
+# The built page
+/dist/
+
+# What the tests write
+/test-results/
+/playwright-report/
+/blob-report/
+*.tsbuildinfo
+*.log

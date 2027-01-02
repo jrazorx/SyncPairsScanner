@@ -1,0 +1,26 @@
+/* What runs in Node and never reaches the page: configurations, scripts, the drawing tool, the update job, tests. */
+{
+  "compilerOptions": {
+    "target": "es2022",
+    /* DOM: the functions given to `page.evaluate()` run in the page. */
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "skipLibCheck": true,
+
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+
+    /* Node runs these files as they are: imports carry `.ts`, and types are only erased. */
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["*.config.ts", "scripts/**/*.ts", "drawing/**/*.ts", "update/**/*.ts", "tests/**/*.ts"]
+}

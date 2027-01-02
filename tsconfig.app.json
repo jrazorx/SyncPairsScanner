@@ -1,0 +1,21 @@
+/* What ends up in the built page: the engine, its Worker and the page itself. */
+{
+  "extends": "@tsconfig/svelte/tsconfig.json",
+  "compilerOptions": {
+    "target": "es2022",
+    /* iOS 15.5 has nothing newer: this refuses `toSorted`, `Object.groupBy` and the like while you type. */
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["svelte"],
+    "noEmit": true,
+
+    /* Node runs the engine as it is: imports carry `.ts`, and types are only erased. */
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "moduleDetection": "force",
+
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src/**/*.ts", "src/**/*.svelte"]
+}
