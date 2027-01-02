@@ -26,6 +26,8 @@ export async function serve(): Promise<Site> {
     '/no-policy': html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, ''),
     // Safari before iOS 16.4, which has no canvas in a Worker. The policy says nothing of the reader's text.
     '/no-canvas': html.replace(READER, `${READER}delete self.OffscreenCanvas;`),
+    // A browser that cannot run the reader.
+    '/no-reader': html.replace(READER, `${READER}throw new Error('The reader cannot start here.');`),
   };
   /** A slow network, without waiting for any given time: what comes from there on only leaves after `release()`. */
   const stops: Record<string, string> = { '/held/page': PAGE, '/held/reader': READER };

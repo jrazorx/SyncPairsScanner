@@ -9,6 +9,7 @@ export const texts = {
     strip: (file: string) => `Tiles of ${file}`,
     setAside: {
       'cannot be opened': (file: string) => `${file} could not be opened.`,
+      'cannot be read': (file: string) => `${file} could not be read.`,
     },
   },
   bar: {

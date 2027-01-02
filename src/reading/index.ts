@@ -4,6 +4,8 @@ import type { ScreenshotReading } from '../engine/index.ts';
 import type { Answer, Problem, Question } from './messages.ts';
 import { drawStrip, JPEG } from './strip.ts';
 
+export type { Problem };
+
 declare global {
   interface Window {
     /** Missing in older browsers, which the policy of the file then protects alone. */
@@ -36,8 +38,13 @@ function shareOut(): void {
     const reader = free.pop() ?? new Reader(), { file, done } = waiting.shift()!;
     busy++;
     void reader.read(file).then((found) => {
-      busy--;
       free.push(reader);
+      return found;
+    }, (): FileReading => {
+      reader.stop(); // whatever state the error left it in, another one takes its place
+      return { problem: 'cannot be read' };
+    }).then((found) => {
+      busy--;
       done(found);
       shareOut();
     });
@@ -53,7 +60,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const first = new Reader();
   free.push(first);
   // One core is left to the page. When the page has to open the pictures itself, it opens one at a time.
-  most = await first.opens ? Math.max(1, Math.min(4, navigator.hardwareConcurrency - 1)) : 1;
+  most = await first.opens.catch(() => false) ? Math.max(1, Math.min(4, navigator.hardwareConcurrency - 1)) : 1;
   shareOut();
 });
 
@@ -65,8 +72,13 @@ class Reader {
   /** Whether it can open a picture. Otherwise, the page does it. */
   readonly opens = this.#ask({ reference: textOf('data') }).then((answer) => 'opens' in answer && answer.opens);
 
+  /** Fails when something unexpected happens, here or in the Worker. */
   async read(file: File): Promise<FileReading> {
     return await this.opens ? await this.#ask({ file }) as FileReading : this.#openHere(file);
+  }
+
+  stop(): void {
+    this.#worker.terminate();
   }
 
   /** Slower than in the Worker, and the page waits meanwhile. */

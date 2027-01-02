@@ -47,9 +47,9 @@ test('46 screenshots picked at once are all read, while a counter goes up', asyn
 });
 
 /** Opens the page on a device with this number of cores. */
-async function openWithCores(page: Page, cores: number): Promise<void> {
+async function openWithCores(page: Page, cores: number, path = '/'): Promise<void> {
   await page.addInitScript((cores) => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => cores }), cores);
-  await page.goto('/');
+  await page.goto(path);
 }
 
 /** Whether the Workers of this browser can open pictures. Otherwise the page does it, one at a time, with one Worker. */
@@ -111,4 +111,40 @@ test('a screenshot that takes longer does not stop the others, and keeps its pla
   await expect(page.getByText('Reading 6 of 6')).toBeVisible();
   await answer(1);
   await expectAll(page, screenshots(6));
+});
+
+/** Runs on the page or in a Worker: what a browser does when it is short of memory, with any picture wider than 640 pixels. */
+function refusePixels(): void {
+  for (const name of ['CanvasRenderingContext2D', 'OffscreenCanvasRenderingContext2D'] as const) {
+    if (!(name in globalThis)) continue;
+    const { prototype } = globalThis[name], give = prototype.getImageData;
+    prototype.getImageData = function (this: never, x: number, y: number, width: number, height: number) {
+      if (width > 640) throw new RangeError('Out of memory');
+      return give.call(this, x, y, width, height);
+    };
+  }
+}
+
+for (const path of ['/', '/no-canvas']) {
+  test(`a screenshot that goes wrong is named, and the others are read, at ${path}`, async ({ page, complaints }) => {
+    await page.addInitScript(refusePixels);
+    await openWithCores(page, 2, path);
+    await expect.poll(() => page.workers().length).toBe(1);
+    await page.workers()[0].evaluate(refusePixels);
+    const heavy = drawScreenshot({ shape: 'wide', width: 720, pairs: 3 });
+    await pick(page, { ...screenshots(2), 'heavy.png': heavy, ...screenshots(3, 3) });
+    await expectAll(page, screenshots(5));
+    await expect(page.getByText('heavy.png could not be read.', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Reading/)).toHaveCount(0);
+    complaints.length = 0;
+  });
+}
+
+test('when the reader cannot start, every screenshot is named, and the page waits for nothing', async ({ page, complaints }) => {
+  await page.goto('/no-reader');
+  await pick(page, screenshots(6));
+  await expect(page.getByText(/^Screenshot_\d\.png could not be read\.$/)).toHaveCount(6);
+  await expect(page.getByText(/^Reading/)).toHaveCount(0);
+  await expect(page.getByRole('listitem')).toHaveCount(0);
+  complaints.length = 0;
 });

@@ -1,13 +1,13 @@
 // The state of the page: one scan.
 import type { ScreenshotReading } from '../engine/index.ts';
-import { readFile, type FileReading } from '../reading/index.ts';
+import { readFile, type FileReading, type Problem } from '../reading/index.ts';
 
 /** What was given, and nothing that can be worked out from it. It is never changed, only replaced. */
 export interface Scan {
   /** A screenshot keeps its number, whatever happens to the others. Numbers follow the order in which files were picked. */
   screenshots: { id: number; file: string; reading: ScreenshotReading }[];
   /** The files that gave nothing. */
-  setAside: { id: number; file: string; reason: 'cannot be opened' }[];
+  setAside: { id: number; file: string; reason: Problem }[];
 }
 
 /** Adds one at its place. Files are read side by side, so the first one picked is not always the first one read. */

@@ -15,5 +15,5 @@ export type Answer =
   | { reading: ScreenshotReading; strip?: Blob }
   | { problem: Problem };
 
-/** Why a file gives no reading. */
-export type Problem = 'cannot be opened';
+/** Why a file gives no reading: the browser does not open it, or something unexpected happened on the way. */
+export type Problem = 'cannot be opened' | 'cannot be read';

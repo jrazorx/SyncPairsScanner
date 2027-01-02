@@ -14,7 +14,10 @@ const port = self as unknown as {
 const pen = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
 let reference: { outline: number[] };
 
-port.onmessage = async ({ data: question }) => port.postMessage(await answer(question));
+port.onmessage = ({ data: question }) => {
+  // The page never hears of an error in a promise, and would wait for ever. Reported like this, it does.
+  void answer(question).then((found) => port.postMessage(found)).catch((error) => reportError(error));
+};
 
 async function answer(question: Question): Promise<Answer> {
   if ('reference' in question) {
