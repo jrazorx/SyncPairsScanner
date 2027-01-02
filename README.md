@@ -35,7 +35,7 @@ The [glossary](GLOSSARY.md) holds the words of this project, [docs/adr](docs/adr
 
 ### How a change goes online
 
-By itself. Each push on `main` runs every test, then publishes the very file that they tested. If one fails, the site stays as it is. On any other branch, only the tests run. Players have nothing to do: they get the new version within about ten minutes.
+By itself. Each push on `main` runs every test, then publishes the very file that they tested. If one fails, the site stays as it is. On any other branch, only the tests run. Players have nothing to do: whoever opens the page gets the new version, within about ten minutes. Only a tab that was left open still shows the old one, until it is loaded again.
 
 Two things in the settings of this repository have to stay as they are:
 
