@@ -76,6 +76,10 @@ button:active {
   box-shadow: 0 1px 0 var(--line);
 }
 
+a {
+  color: var(--teal);
+}
+
 :focus-visible {
   outline: 3px solid var(--teal);
   outline-offset: 2px;
@@ -131,4 +135,14 @@ section {
   display: grid;
   gap: 12px;
   padding: 24px var(--side);
+}
+
+footer {
+  display: grid;
+  gap: 8px;
+  padding: 24px var(--side) 28px;
+  border-top: 2px solid var(--line);
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.45;
 }

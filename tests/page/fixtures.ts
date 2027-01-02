@@ -26,7 +26,11 @@ export const test = base.extend<Fixtures>({
         if (!own && !/^(blob|data):/.test(url)) complaints.push(`asked for ${url}`);
       });
       page.on('pageerror', (error) => complaints.push(`error: ${error}`));
-      page.on('console', (message) => { if (message.type() === 'error') complaints.push(`error: ${message.text()}`); });
+      page.on('console', (message) => {
+        // In Firefox, Playwright's own script in a Worker complains when the page leaves while this script still loads.
+        const own = message.location().url.startsWith('chrome://juggler/');
+        if (message.type() === 'error' && !own) complaints.push(`error: ${message.text()}`);
+      });
       await context.exposeBinding('sayRefused', (_, what: string) => { complaints.push(`refused ${what}`); });
       await context.addInitScript(() => addEventListener('securitypolicyviolation', ({ effectiveDirective, blockedURI }) => {
         (window as unknown as { sayRefused(what: string): void }).sayRefused(`${effectiveDirective} ${blockedURI}`);

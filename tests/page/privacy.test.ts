@@ -97,3 +97,26 @@ for (const place of ['page', 'Worker'] as const) {
     complaints.length = 0;
   });
 }
+
+/** The form above aims at a frame, which the policy refuses anyway. This one would take the whole page along. */
+function submitForm(): void {
+  const form = document.createElement('form');
+  form.action = '/';
+  form.method = 'post';
+  document.body.append(form);
+  try { form.submit(); } catch { /* Firefox refuses at once, with an error */ }
+}
+
+test('the browser refuses a form that would take the page along', async ({ page, site, complaints }) => {
+  await page.goto('/');
+  await page.evaluate(submitForm);
+  await expect.poll(() => complaints.length, 'it says so to the page, and in its console').toBe(2);
+  expect(complaints.splice(0)).toContain(`refused form-action ${site.url}`);
+  expect(site.requests).toEqual(['GET /']);
+});
+
+test('without the policy, this form would be sent', async ({ page, site }) => {
+  await page.goto('/no-policy');
+  await page.evaluate(submitForm);
+  await expect.poll(() => site.requests).toEqual(['GET /no-policy', 'POST /']);
+});

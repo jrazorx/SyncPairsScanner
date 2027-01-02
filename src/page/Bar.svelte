@@ -19,6 +19,7 @@
 
 <style>
   .bar {
+    order: 1; /* after the bottom of the page, which comes later in the file */
     position: sticky;
     bottom: 0;
     padding: 10px var(--side) 13px;

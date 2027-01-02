@@ -23,6 +23,7 @@ const right = [
   'import', // what the player does on SyncPairsTracker with the tracker save
   'new pair', // one that the old save does not have
   'R', // as SyncPairsTracker writes a progress: [5/5 EX R]
+  'pair list, icons', // what comes from SyncPairsTracker, as the notice says it word for word
   'Options › Backup', 'Export code', 'Import code', 'Import completed with no errors!', // what SyncPairsTracker shows
   'Duos', 'Plateau Duo-Gemme', // what the game writes in French
 ];
