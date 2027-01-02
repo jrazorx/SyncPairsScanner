@@ -90,6 +90,7 @@
     <li>{words.whole}</li>
     <li><strong>{words.optional}</strong> {words.sameThere} {@render path(game.syncGrid, 'optional')}</li>
   </ol>
+  <p>{words.iPhone}</p>
 </details>
 
 <style>

@@ -155,3 +155,8 @@ test('the sketches pass under the bar at the bottom of the screen', async ({ pag
   });
   expect(over).toEqual([]);
 });
+
+test('one sentence tells iPhone players to tap Done once', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('On an iPhone, tap Done once and wait: nothing moves at first.')).toBeVisible();
+});

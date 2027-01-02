@@ -25,5 +25,6 @@ export const texts = {
     whole: 'Do not crop the pictures.',
     optional: 'Optional:',
     sameThere: 'do the same on the Sync Grid tab, for the energy caps.',
+    iPhone: 'On an iPhone, tap Done once and wait: nothing moves at first.',
   },
 };
