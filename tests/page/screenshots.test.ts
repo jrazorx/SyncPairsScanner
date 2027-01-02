@@ -89,7 +89,7 @@ test('the name of a file is only ever shown as text', async ({ page }) => {
   await pick(page, { [`${name}.png`]: drawn, [`${name}.txt`]: Buffer.from('not a picture') });
   await expectTiles(page, { [`${name}.png`]: drawn });
   await expect(page.getByText(`${name}.txt could not be opened.`, { exact: true })).toBeVisible();
-  // The only pictures are the icon and the tiles, and no word is in bold.
-  await expect(page.locator('img')).toHaveCount(2);
+  // The only image is the one of the tiles, and no word is in bold.
+  await expect(page.locator('img')).toHaveCount(1);
   await expect(page.locator('b')).toHaveCount(0);
 });

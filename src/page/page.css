@@ -97,6 +97,10 @@ header p:first-child {
   font-weight: 800;
 }
 
+header svg {
+  display: block;
+}
+
 #old {
   padding: 24px var(--side);
   font-weight: 700;

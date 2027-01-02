@@ -16,6 +16,8 @@ const NUMBERS = 'data/points.bin';
  */
 const PICTURE = /(?<![\w+/])(?:iVBORw0KGg|\/9j\/|R0lGOD|UklGR|AAAA.GZ0eX|d09G|T1RUT)[\w+/]{20}/;
 const holdsPicture = (file: Buffer) => PICTURE.test(file.toString('latin1')) || PICTURE.test(file.subarray(0, 60).toString('base64'));
+/** A drawing is written in letters, so that any text could hold one. */
+const DRAWING = /<svg\s/i;
 
 const isText = (file: Buffer) => !file.includes(0) && Buffer.from(file.toString('utf8')).equals(file);
 
@@ -46,7 +48,8 @@ test.for([
 
 test('no file of the repository holds a picture that was not drawn for the scanner', () => {
   expect(files.length).toBeGreaterThan(40);
-  expect(pathsOf(files.filter(({ path, file }) => holdsPicture(file) || (path.endsWith('.svg') && !DRAWN.includes(path))))).toEqual([]);
+  const holdsDrawing = (path: string, file: Buffer) => path.endsWith('.svg') || DRAWING.test(file.toString('latin1'));
+  expect(pathsOf(files.filter(({ path, file }) => holdsPicture(file) || (holdsDrawing(path, file) && !DRAWN.includes(path))))).toEqual([]);
 });
 
 test('every file of the repository is a text, except the reference points', () => {
@@ -54,8 +57,10 @@ test('every file of the repository is a text, except the reference points', () =
 });
 
 test('the built file holds no picture, except the icon of the scanner', () => {
-  const drawn = DRAWN.map((path) => `data:image/svg+xml,${encodeURIComponent(readFileSync(new URL(path, root), 'utf8').trim())}`);
+  const drawn = DRAWN.map((path) => readFileSync(new URL(path, root), 'utf8').trim())
+    .flatMap((picture) => [picture, `data:image/svg+xml,${encodeURIComponent(picture)}`]);
   const rest = drawn.reduce((text, picture) => text.replaceAll(picture, ''), html);
   expect(rest).not.toMatch(/data:(?:image|font)\//);
+  expect(rest).not.toMatch(DRAWING);
   expect(holdsPicture(Buffer.from(rest))).toBe(false);
 });

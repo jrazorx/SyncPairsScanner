@@ -50,7 +50,7 @@ const policy = [
   `script-src ${hash(script)}`,
   `style-src ${hash(page.style)}`,
   'worker-src blob:', // the reader, which the page starts from its own text
-  'img-src data: blob:', // the icon, and the pictures that stay on the device
+  'img-src data: blob:', // the icon of the tab, and the pictures that stay on the device
   "connect-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -58,14 +58,16 @@ const policy = [
   'trusted-types reader',
 ].join('; ');
 
+const icon = read('src/page/icon.svg');
 const places: Record<string, string> = {
   policy: `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
   style: `<style>${page.style}</style>`,
+  icon,
   page: `<script>${script}</script>`,
   reader: `<script type="text/plain" id="reader">${inScript(reader.script)}</script>`,
   data: `<script type="application/json" id="data">${inData(JSON.stringify({ outline: JSON.parse(read('data/outline.json')) }))}</script>`,
 };
-let html = read('index.html').replaceAll('src/page/icon.svg', `data:image/svg+xml,${encodeURIComponent(read('src/page/icon.svg'))}`);
+let html = read('index.html').replaceAll('src/page/icon.svg', `data:image/svg+xml,${encodeURIComponent(icon)}`);
 for (const [place, text] of Object.entries(places)) {
   const mark = `<!-- ${place} -->`;
   if (!html.includes(mark)) throw new Error(`index.html has no place for: ${place}`);

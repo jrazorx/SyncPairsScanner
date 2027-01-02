@@ -26,7 +26,7 @@ for (const [device, width, height] of [['phone', 320, 568], ['computer', 1440, 9
       return {
         screen: { width: document.documentElement.clientWidth, scrolled: document.documentElement.scrollWidth },
         blocks: [...document.querySelectorAll('header, h2, section > button, li')].map((block) => [box(block).top, box(block).bottom]),
-        outside: [...document.querySelectorAll('h1, h2, h3, p, button, img')]
+        outside: [...document.querySelectorAll('h1, h2, h3, p, button, img, svg')]
           .filter((element) => box(element).width && (box(element).left < middle - widest || box(element).right > middle + widest))
           .map((element) => element.outerHTML),
       };
