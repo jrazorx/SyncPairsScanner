@@ -11,4 +11,7 @@ export const texts = {
       'cannot be opened': (file: string) => `${file} could not be opened.`,
     },
   },
+  bar: {
+    reading: (now: number, of: number) => `Reading ${now} of ${of}`,
+  },
 };

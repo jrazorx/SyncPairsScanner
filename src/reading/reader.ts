@@ -14,11 +14,15 @@ const port = self as unknown as {
 const pen = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
 let reference: { outline: number[] };
 
-port.onmessage = async ({ data: question }) => {
-  if ('reference' in question) reference = JSON.parse(question.reference);
-  else if ('picture' in question) port.postMessage({ reading: readScreenshot(question.picture, reference) });
-  else port.postMessage(pen ? await read(question.file, pen) : { noCanvas: true });
-};
+port.onmessage = async ({ data: question }) => port.postMessage(await answer(question));
+
+async function answer(question: Question): Promise<Answer> {
+  if ('reference' in question) {
+    reference = JSON.parse(question.reference);
+    return { opens: !!pen };
+  }
+  return 'picture' in question ? { reading: readScreenshot(question.picture, reference) } : read(question.file, pen!);
+}
 
 async function read(file: File, pen: OffscreenCanvasRenderingContext2D): Promise<Answer> {
   const { canvas } = pen, bitmap = await createImageBitmap(file).catch(() => null);

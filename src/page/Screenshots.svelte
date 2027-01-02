@@ -11,7 +11,7 @@
 <section>
   <h2>{words.title}</h2>
   <button type="button" onclick={choose}>{screenshots.length ? words.add : words.choose}</button>
-  {#each state.scan.setAside as { file, reason }}
+  {#each state.scan.setAside as { id, file, reason } (id)}
     <p>{words.setAside[reason](file)}</p>
   {/each}
   <ul>

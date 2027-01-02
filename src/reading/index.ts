@@ -1,5 +1,5 @@
-// The page's side of the background reading: a file in, what the reader finds in it out. They are read one at a time, in
-// the order in which they were given.
+// The page's side of the background reading: a file in, what the reader finds in it out. The files are shared out among
+// several readers, each one in a Worker of its own.
 import type { ScreenshotReading } from '../engine/index.ts';
 import type { Answer, Problem, Question } from './messages.ts';
 import { drawStrip, JPEG } from './strip.ts';
@@ -15,59 +15,88 @@ declare global {
 
 export type FileReading = { reading: ScreenshotReading; strip?: Blob } | { problem: Problem };
 
-/** The reader and the data come last in the file. What is picked before waits for them. */
-const reader = new Promise((arrived) => document.addEventListener('DOMContentLoaded', arrived)).then(startReader);
-let before: Promise<unknown> = reader;
+/** Where a Worker finds the reader. */
+let address: string;
+/** How many readers may work at once: none as long as the reader and the data, which come last in the file, are on their way. */
+let most = 0;
+let busy = 0;
+const free: Reader[] = [];
+/** The files that no reader has taken yet, in the order in which they were given. */
+const waiting: { file: File; done: (found: FileReading) => void }[] = [];
 
 export function readFile(file: File): Promise<FileReading> {
-  const reading = before.then(() => read(file));
-  before = reading;
-  return reading;
+  return new Promise((done) => {
+    waiting.push({ file, done });
+    shareOut();
+  });
 }
 
-async function read(file: File): Promise<FileReading> {
-  const answer = await ask({ file });
-  return 'noCanvas' in answer ? openHere(file) : answer;
-}
-
-/** The page opens the picture itself when the reader has no canvas. It is slower, and the page waits meanwhile. */
-async function openHere(file: File): Promise<FileReading> {
-  const address = URL.createObjectURL(file), image = new Image(), canvas = document.createElement('canvas');
-  try {
-    image.src = address;
-    if (!await image.decode().then(() => true, () => false)) return { problem: 'cannot be opened' };
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    const pen = canvas.getContext('2d', { willReadFrequently: true })!;
-    pen.drawImage(image, 0, 0);
-    const { width, height, data } = pen.getImageData(0, 0, canvas.width, canvas.height);
-    const { reading } = await ask({ picture: { width, height, data } }, [data.buffer]) as { reading: ScreenshotReading };
-    if (!reading.tiles.length) return { reading };
-
-    const strip = document.createElement('canvas');
-    drawStrip(strip, canvas, reading);
-    return { reading, strip: await new Promise((cut) => strip.toBlob((blob) => cut(blob!), JPEG.type, JPEG.quality)) };
-  } finally {
-    canvas.width = canvas.height = 0; // Safari would keep its memory for a while
-    URL.revokeObjectURL(address);
+function shareOut(): void {
+  while (busy < most && waiting.length) {
+    const reader = free.pop() ?? new Reader(), { file, done } = waiting.shift()!;
+    busy++;
+    void reader.read(file).then((found) => {
+      busy--;
+      free.push(reader);
+      done(found);
+      shareOut();
+    });
   }
 }
 
-/** The page never runs any other script than its own and this one. The policy called `reader` can give no other address. */
-function startReader(): Worker {
-  const text = (id: string) => document.getElementById(id)!.textContent!;
-  const address = () => URL.createObjectURL(new Blob([text('reader')], { type: 'text/javascript' }));
-  const policy = window.trustedTypes?.createPolicy('reader', { createScriptURL: address });
-  const worker = new Worker(policy ? policy.createScriptURL('') : address());
-  worker.postMessage({ reference: text('data') } satisfies Question);
-  return worker;
-}
+document.addEventListener('DOMContentLoaded', async () => {
+  const text = URL.createObjectURL(new Blob([textOf('reader')], { type: 'text/javascript' }));
+  // The page never runs any other script than its own and this one: the policy called `reader` can give no other address.
+  const policy = window.trustedTypes?.createPolicy('reader', { createScriptURL: () => text });
+  address = policy ? policy.createScriptURL('') : text;
 
-async function ask(question: Question, give: Transferable[] = []): Promise<Answer> {
-  const worker = await reader;
-  return new Promise((answer, fail) => {
-    worker.onmessage = ({ data }) => answer(data);
-    worker.onerror = fail;
-    worker.postMessage(question, give);
-  });
+  const first = new Reader();
+  free.push(first);
+  // One core is left to the page. When the page has to open the pictures itself, it opens one at a time.
+  most = await first.opens ? Math.max(1, Math.min(4, navigator.hardwareConcurrency - 1)) : 1;
+  shareOut();
+});
+
+const textOf = (id: string) => document.getElementById(id)!.textContent!;
+
+/** A Worker, which answers one question at a time. */
+class Reader {
+  readonly #worker = new Worker(address);
+  /** Whether it can open a picture. Otherwise, the page does it. */
+  readonly opens = this.#ask({ reference: textOf('data') }).then((answer) => 'opens' in answer && answer.opens);
+
+  async read(file: File): Promise<FileReading> {
+    return await this.opens ? await this.#ask({ file }) as FileReading : this.#openHere(file);
+  }
+
+  /** Slower than in the Worker, and the page waits meanwhile. */
+  async #openHere(file: File): Promise<FileReading> {
+    const address = URL.createObjectURL(file), image = new Image(), canvas = document.createElement('canvas');
+    try {
+      image.src = address;
+      if (!await image.decode().then(() => true, () => false)) return { problem: 'cannot be opened' };
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const pen = canvas.getContext('2d', { willReadFrequently: true })!;
+      pen.drawImage(image, 0, 0);
+      const { width, height, data } = pen.getImageData(0, 0, canvas.width, canvas.height);
+      const { reading } = await this.#ask({ picture: { width, height, data } }, [data.buffer]) as { reading: ScreenshotReading };
+      if (!reading.tiles.length) return { reading };
+
+      const strip = document.createElement('canvas');
+      drawStrip(strip, canvas, reading);
+      return { reading, strip: await new Promise((cut) => strip.toBlob((blob) => cut(blob!), JPEG.type, JPEG.quality)) };
+    } finally {
+      canvas.width = canvas.height = 0; // Safari would keep its memory for a while
+      URL.revokeObjectURL(address);
+    }
+  }
+
+  #ask(question: Question, give: Transferable[] = []): Promise<Answer> {
+    return new Promise((answer, fail) => {
+      this.#worker.onmessage = ({ data }) => answer(data);
+      this.#worker.onerror = fail;
+      this.#worker.postMessage(question, give);
+    });
+  }
 }

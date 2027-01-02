@@ -3,12 +3,18 @@
   import { nextAction, type Action } from './next-action.ts';
   import { state } from './scan.svelte.ts';
 
-  const { taps }: { taps: Record<Action['tap'], () => void> } = $props();
-  const action = $derived(nextAction(state.scan));
+  const { taps }: { taps: Record<NonNullable<Action['tap']>, () => void> } = $props();
+  const action = $derived(nextAction(state));
 </script>
 
 {#if action}
-  <div><button type="button" onclick={taps[action.tap]}>{action.text}</button></div>
+  <div>
+    {#if action.tap}
+      <button type="button" onclick={taps[action.tap]}>{action.text}</button>
+    {:else}
+      <label>{action.text}<progress value={action.share}></progress></label>
+    {/if}
+  </div>
 {/if}
 
 <style>
