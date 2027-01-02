@@ -25,6 +25,7 @@ export interface Problem {
 
 /** The game gave this Player & Alcremie twice, a year apart. SyncPairsTracker lists it twice, and nothing is wrong. */
 const GIVEN_TWICE = '18000020981';
+const isGivenTwice = (couple: readonly Pair[]) => couple.every(({ id }) => id.startsWith(GIVEN_TWICE));
 
 export interface Made {
   files: MadeFiles;
@@ -104,8 +105,8 @@ function make(sources: Sources, previous?: MadeFiles): Made {
   const newestFirst = [...pairs.keys()].sort((a, b) => list[b].released - list[a].released).map((i) => pairs[i]);
   const { added, alike } = compareAll(newestFirst, sets[0], sets[1], (look) => trainers.everywhere(look));
   for (const pair of newestFirst) {
-    const others = alike.flatMap(([newer, older]) => (newer === pair ? [older] : []));
-    if (others.length && !pair.id.startsWith(GIVEN_TWICE)) report('alike', pair, `nothing tells it apart from ${others.map(nameOf).join(', ')}.`);
+    const others = alike.filter((couple) => couple[0] === pair && !isGivenTwice(couple)).map(([, older]) => nameOf(older));
+    if (others.length) report('alike', pair, `nothing tells it apart from ${others.join(', ')}.`);
   }
   const couples = alike.map(([newer, older]): Couple => [newer.id, older.id]);
   const files: MadeFiles = { pairs: { gameVersion, pictures, added, alike: couples, pairs }, points, tracker: { pairs: tracked } };

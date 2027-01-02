@@ -49,3 +49,10 @@ test.for([
 test('the two Player & Alcremie are named, and nothing is wrong: the game itself gave the same pair twice', () => {
   expect(dataFrom(copies(alcremies)).alike).toEqual([['18000020981|2', '18000020981']]);
 });
+
+test('another pair that nothing tells apart from them is a problem', () => {
+  const older = pair({ ...alcremies[0], id: '18000010000', number: '001|0869|3', stars: 3, forms: undefined, stages: ['pm0869_12_cake'], released: 1_600_000_000 });
+  expect(run(copies([...alcremies, older])).problems).toEqual(['18000020981|2', '18000020981'].map((id) => (
+    { key: `alike:${id}`, text: 'Player & Alcremie: nothing tells it apart from Player & Alcremie.' }
+  )));
+});

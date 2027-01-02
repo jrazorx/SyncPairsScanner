@@ -22,6 +22,8 @@ test.for<Case>([
   ['a field is gone', (copy) => mistake(copy, 1, { syncPairEXPose: undefined }), 'in js/syncpairs.json, row 2 has no right syncPairEXPose.'],
   ['a field holds something else', (copy) => mistake(copy, 0, { syncPairEXPose: 'yes' }), 'in js/syncpairs.json, row 1 has no right syncPairEXPose.'],
   ['a pair has no name', (copy) => mistake(copy, 0, { pokemonName: '' }), 'in js/syncpairs.json, row 1 has no right pokemonName.'],
+  // What the job prints on GitHub could give it orders there, one on each line.
+  ['a name has several lines', (copy) => mistake(copy, 0, { trainerName: 'Ada\n::error::' }), 'in js/syncpairs.json, row 1 has no right trainerName.'],
   ['its images moved', (copy) => mistake(copy, 1, { images: ['icons/Ada_5.png', 'img/Ada_EX.webp'] }), 'in js/syncpairs.json, row 2 has no right images.'],
   ['its version is not one', ({ tracker }) => rewrite(tracker, LIST, (list) => { list.VERSION = 'soon'; }), 'js/syncpairs.json has no right VERSION.'],
   ['a role is new', (copy) => mistake(copy, 1, { syncPairRole: 'Guard' }), 'the scanner does not know the role Guard.'],

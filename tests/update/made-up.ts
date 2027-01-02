@@ -156,7 +156,7 @@ function tables(pairs: MadeUpPair[]): Record<string, object[]> {
       trainerId: p.id, trainerBaseId: Number(p.id) - 1e10, monsterId: monster(p, 0), rarity: p.stars, role: ROLES[p.role], type: TYPES[p.type], exScheduleId: exSchedule(p),
     })),
     TrainerBase: pairs.map((p) => ({ id: String(Number(p.id) - 1e10), actorId: p.actor })),
-    TrainerDress: dressed.map((p) => ({ trainerId: p.id, actorDressId: Number(p.id.slice(0, 5)) })),
+    TrainerDress: dressed.map((p) => ({ trainerId: p.id, actorDressId: p.id.slice(0, 5) })),
     ActorDress: dressed.map((p) => ({ id: p.id.slice(0, 5), actorBase: p.actor, actorDress: p.exOutfit })),
     ReplaceActorKeyword: pairs.filter((p) => p.drawnAs).map((p) => ({ replacedActorId: p.actor, replacingActorId: p.drawnAs })),
     Monster: stages.map(({ p, stage }) => ({ monsterId: monster(p, stage), monsterBaseId: look(p, stage) })),

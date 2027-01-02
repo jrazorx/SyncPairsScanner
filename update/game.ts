@@ -115,11 +115,13 @@ export function readGame(copy: Copy): Game {
       const actor = actorOf(trainer.trainerBaseId), schedule = schedules.get(trainer.exScheduleId);
       const outfit = exOutfit && outfits.get(exOutfit.actorDressId);
       const player = actor === PLAYER, drawn = actor && drawnAs(actor);
-      // The same Pokémon with the same facts, which the player's avatar has in several colours.
+      // The same Pokémon with the same facts, which the player's avatar has in several colours. By their numbers, they come in
+      // the order of SyncPairsTracker's images.
       const forms = [...trainers.values()].filter((other) =>
         player && actorOf(other.trainerBaseId) === PLAYER &&
         other.role === trainer.role && other.type === trainer.type && other.rarity === trainer.rarity &&
-        pokemonOf(other.monsterId)?.dexNumber === pokemonOf(trainer.monsterId)?.dexNumber);
+        pokemonOf(other.monsterId)?.dexNumber === pokemonOf(trainer.monsterId)?.dexNumber,
+      ).sort((a, b) => Number(a.trainerId) - Number(b.trainerId));
       const evolving = evolutions.filter((row) => row.trainerId === id).map((row) => row.monsterIdNext);
       const stages = (forms.length > 1 ? forms.map((row) => row.monsterId) : [trainer.monsterId, ...evolving]).map(pokemonOf);
       if (!actor || !drawn || !schedule || (exOutfit && !outfit) || !stages.every((stage) => stage !== undefined)) return undefined;

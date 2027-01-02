@@ -25,8 +25,8 @@ export class SourceError extends Error {
 /** Up to this many pairs can have been corrected together. The list never lost more than one pair at a time in two years. */
 export const FEW = 5;
 
-/** What a field may hold. Each one gives the value in one form, or nothing when it is not right. */
-const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
+/** What a field may hold. Each one gives the value in one form, or nothing when it is not right. A text stays on one line. */
+const text = (value: unknown) => (typeof value === 'string' && !/\p{Cc}/u.test(value) ? value : undefined);
 /** The game writes the same id as a text or as a number, depending on the table. */
 const id = (value: unknown) => (typeof value === 'number' ? String(value) : text(value));
 const matching = (pattern: RegExp) => (value: unknown) => text(value)?.match(pattern)?.[0];
