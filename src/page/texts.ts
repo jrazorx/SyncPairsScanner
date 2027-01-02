@@ -18,7 +18,7 @@ export const texts = {
     tabs: (exRole: string, syncGrid: string) => 'The tabs are in two rows at the bottom of the screen. '
       + `${exRole} is the last tab of the first row, and ${syncGrid} the first tab of the second row.`,
     repeat: 'Take a screenshot, scroll a little less than one screen, and repeat down to the last pair. '
-      + 'The last whole row must show again at the top of the next screenshot.',
+      + 'Each row must be whole in at least one screenshot. Seeing a row twice is fine.',
     overlap: 'The last whole row of a screenshot is also the top row of the next one.',
     twoScreenshots: ['Screenshot 1', 'Screenshot 2'],
     untilTheEnd: 'Until the end, do not upgrade a pair, get a new one or change the sort.',

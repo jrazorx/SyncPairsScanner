@@ -48,7 +48,7 @@ test('the five steps are told before anything is picked', async ({ page }) => {
   await page.goto('/');
   await expect(steps(page)).toHaveText([
     /^Open the EX Role tab, with no filter, and scroll to the very top\./,
-    /^Take a screenshot, scroll a little less than one screen, and repeat down to the last pair\. The last whole row must show again at the top of the next screenshot\./,
+    /^Take a screenshot, scroll a little less than one screen, and repeat down to the last pair\. Each row must be whole in at least one screenshot\. Seeing a row twice is fine\./,
     /^Until the end, do not upgrade a pair, get a new one or change the sort\./,
     /^Do not crop the pictures\./,
     /^Optional: do the same on the Sync Grid tab, for the energy caps\./,
