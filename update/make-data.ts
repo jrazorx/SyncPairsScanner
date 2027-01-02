@@ -1,7 +1,7 @@
 // The update job without its surroundings: copies of the two sources go in, the files of `data/` come out.
-import { readPng } from '../drawing/read-png.ts';
+import { readPng, type Picture } from '../drawing/read-png.ts';
 import { AREAS, packPoints, type Area, type Pair, type PairsFile, type Points, type TrackerFile } from '../src/engine/reference.ts';
-import { readGame } from './game.ts';
+import { readGame, type Game, type GamePair } from './game.ts';
 import { takePoints, type Taken } from './points.ts';
 import type { Copy } from './source.ts';
 import { readList, type ListedPair } from './tracker.ts';
@@ -18,15 +18,30 @@ export interface MadeFiles {
   tracker: TrackerFile;
 }
 
-export function makeData(sources: Sources): { files: MadeFiles } {
+/** Something that the owner has to look at. */
+export interface Problem {
+  /** What is wrong, then the pair: the same from one run to the next. */
+  key: string;
+  /** One sentence. */
+  text: string;
+}
+
+export function makeData(sources: Sources): { files: MadeFiles; problems: Problem[] } {
   const { gameVersion, pairs: list } = readList(sources.tracker), game = readGame(sources.game);
   const trainers = new Album(game.trainerPicture, AREAS.trainer);
   const pokemon = new Album(game.pokemonPicture, AREAS.round, AREAS.fiveSided);
-  const ids = idsOf(list);
-  const pairs = list.map((listed): Pair => {
-    const { player, role, exRole, type, stars, exFrom, superawakening, fiveSided, looks, stages, forms } = game.pair(listed.id);
+  const links = list.map((listed) => follow(listed, game)), ids = idsOf(links), problems: Problem[] = [];
+  const pairs = links.map((link): Pair => {
+    const { listed, odd } = link, id = ids.get(link)!, missing: string[] = [];
+    const report = (kind: string, text: string) => problems.push({ key: `${kind}:${id}`, text: `${nameOf(listed)}: ${text}` });
+    const placesIn = (album: Album, names: string[]) => names.flatMap((name) => album.add(name) ?? (missing.push(name), []));
+    if (odd) report('number', odd);
+    if (listed.oddNumber) report('tracker-number', listed.oddNumber);
+    const { player, role, exRole, type, stars, exFrom, superawakening, fiveSided, looks, stages, forms } = link.found ?? byName(listed);
+    const trainer = placesIn(trainers, listed.ex ? looks : looks.slice(0, 1)), pokemonStages = placesIn(pokemon, stages);
+    if (missing.length) report('picture', `${missing.join(', ')} is missing, or is not a picture.`);
     return {
-      id: ids.get(listed)!,
+      id,
       trainer: listed.trainer,
       ...(listed.outfit && { outfit: listed.outfit }),
       pokemon: listed.pokemon,
@@ -39,27 +54,58 @@ export function makeData(sources: Sources): { files: MadeFiles } {
       ...(listed.ex && exFrom && { exFrom }),
       ...(superawakening && { superawakening }),
       ...(fiveSided && { fiveSided }),
-      looks: (listed.ex ? looks : looks.slice(0, 1)).map((name) => trainers.add(name)),
-      stages: stages.map((name) => pokemon.add(name)),
+      looks: trainer,
+      stages: pokemonStages,
       ...(forms && { forms }),
+      ...((odd || listed.oddNumber || missing.length) && { unread: true }),
     };
   });
-  const tracked = list.map((listed) => ({
-    id: ids.get(listed)!, number: listed.number, images: listed.images, ...(listed.superawakening && { superawakening: true }),
+  const tracked = links.map((link) => ({
+    id: ids.get(link)!,
+    number: link.listed.number,
+    images: link.listed.images,
+    ...(link.listed.superawakening && { superawakening: true }),
   }));
   const fiveSided = [...new Set(pairs.flatMap((pair) => (pair.fiveSided ? pair.stages : [])))];
   const pictures = { trainers: trainers.count, pokemon: pokemon.count, fiveSided };
   const points = packPoints([trainers.points(), pokemon.points(), pokemon.points(AREAS.fiveSided, fiveSided)]);
-  return { files: { pairs: { gameVersion, pictures, pairs }, points, tracker: { pairs: tracked } } };
+  return { files: { pairs: { gameVersion, pictures, pairs }, points, tracker: { pairs: tracked } }, problems };
 }
 
-/** The game's number of each pair. When the list has it several times, the first to come out keeps it as it is. */
-function idsOf(list: readonly ListedPair[]): Map<ListedPair, string> {
-  const ids = new Map<ListedPair, string>(), times = new Map<string, number>();
-  for (const listed of [...list].sort((a, b) => a.released - b.released)) {
-    const nth = (times.get(listed.id) ?? 0) + 1;
-    times.set(listed.id, nth);
-    ids.set(listed, nth > 1 ? `${listed.id}|${nth}` : listed.id);
+const nameOf = ({ trainer, outfit, pokemon }: ListedPair) => `${trainer}${outfit && ` (${outfit})`} & ${pokemon}`;
+
+/** A pair of the list, and what the game says about it. */
+interface Link {
+  listed: ListedPair;
+  /** What the pair is known by: the game's number, or else SyncPairsTracker's own one. */
+  id: string;
+  found?: GamePair;
+  /** Why the game's number in the list leads to nothing. */
+  odd?: string;
+}
+
+/** The game's number links the two sources. A pair of the game with another trainer or another Pokémon is not this one. */
+function follow(listed: ListedPair, game: Game): Link {
+  const { id, number, actor, pokedex } = listed, found = game.pair(id);
+  if (!id) return { listed, id: `?${number}`, odd: 'SyncPairsTracker does not say its number in the game.' };
+  if (!found) return { listed, id, odd: `the game has no pair ${id}.` };
+  if (found.actors.includes(actor) && found.pokedex.includes(pokedex)) return { listed, id, found };
+  return { listed, id: `?${number}`, odd: `in the game, ${id} is another pair.` };
+}
+
+/** What is known of a pair that the game's tables say nothing about. */
+const byName = ({ actor, role, exRole, type, stars, superawakening }: ListedPair): Omit<GamePair, 'actors' | 'pokedex'> => ({
+  player: actor === 'hero', role, exRole, type, stars, superawakening, fiveSided: false, looks: [], stages: [], forms: false,
+});
+
+/** Makes each id the only one. When the list has a number several times, the first pair to come out keeps it as it is. */
+function idsOf(links: readonly Link[]): Map<Link, string> {
+  const ids = new Map<Link, string>(), taken = new Set<string>();
+  for (const link of [...links].sort((a, b) => a.listed.released - b.listed.released)) {
+    let id = link.id;
+    for (let nth = 2; taken.has(id); nth++) id = `${link.id}|${nth}`;
+    taken.add(id);
+    ids.set(link, id);
   }
   return ids;
 }
@@ -80,13 +126,23 @@ class Album {
     return this.#taken.length;
   }
 
-  /** Gives the place of a picture, after taking its points the first time. */
-  add(name: string): number {
+  /** Gives the place of a picture, after taking its points the first time. Nothing when there is no such picture. */
+  add(name: string): number | undefined {
     const known = this.#places.get(name);
     if (known !== undefined) return known;
-    const picture = readPng(this.#open(name)!);
+    const picture = this.#picture(name);
+    if (!picture) return undefined;
     this.#places.set(name, this.count);
     return this.#taken.push(new Map(this.#areas.map((area) => [area, takePoints(picture, area)]))) - 1;
+  }
+
+  #picture(name: string): Picture | undefined {
+    const file = this.#open(name);
+    try {
+      return file && readPng(file);
+    } catch {
+      return undefined;
+    }
   }
 
   /** The points of these pictures in an area, one picture after the other. */

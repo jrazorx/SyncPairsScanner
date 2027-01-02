@@ -1,5 +1,6 @@
 // Small copies of the two sources, written the way the real ones are. Every pair and every picture in them is made up.
 import { crc32, deflateSync } from 'node:zlib';
+import { expect } from 'vitest';
 import { openReferenceData, type Points, type ReferenceData, type Role, type Type } from '../../src/engine/reference.ts';
 import { makeData, type Sources } from '../../update/make-data.ts';
 
@@ -42,34 +43,41 @@ export interface Copies extends Sources {
 }
 
 /** A pair of which a test only says what matters to it. */
-export const pair = (about: Partial<MadeUpPair> & { id: string }): MadeUpPair => ({
-  number: `${about.id.slice(2, 5)}|${about.id.slice(5, 9)}`,
-  trainer: `Trainer ${about.id.slice(2, 5)}`,
+export const pair = (about: Partial<MadeUpPair> & { id: string }, own = about.id.slice(2, 5)): MadeUpPair => ({
+  number: `${own}|0${own}`,
+  trainer: `Trainer ${own}`,
   outfit: '',
-  pokemon: `Pokémon ${about.id.slice(5, 9)}`,
+  pokemon: `Pokémon ${own}`,
   role: 'Support',
   type: 'Normal',
   stars: 5,
   ex: true,
   superawakening: false,
-  actor: `ch${about.id.slice(1, 5)}_00_trainer`,
-  stages: [`pm${about.id.slice(5, 9)}_00_pokemon`],
+  actor: `ch0${own}_00_trainer`,
+  stages: [`pm0${own}_00_pokemon`],
   released: 1_900_000_000,
   ...about,
 });
 
 const text = (json: unknown) => new TextEncoder().encode(JSON.stringify(json));
 
-/** Both sources, as they are in their repositories. A picture that a test says nothing about is plain. */
-export function copies(
-  pairs: MadeUpPair[], { version = 'v3.1.0', pictures = {} }: { version?: string; pictures?: Record<string, Picture> } = {},
-): Copies {
+export const picturePath = (kind: 'Trainer' | 'Monster', name: string) => `masters/data/actor/${kind}/${name}/${name}_128.png`;
+
+interface About {
+  version?: string;
+  /** What a picture shows, by its name in the game. The others are plain. */
+  pictures?: Record<string, Picture>;
+  /** Pairs of the game that SyncPairsTracker does not list. */
+  unlisted?: MadeUpPair[];
+}
+
+/** Both sources, as they are in their repositories. */
+export function copies(pairs: MadeUpPair[], { version = 'v3.1.0', pictures = {}, unlisted = [] }: About = {}): Copies {
   const tracker: Files = new Map([['js/syncpairs.json', text({ VERSION: version, SYNCPAIRS: pairs.map(listed) })]]);
-  const game: Files = new Map();
-  for (const [name, entries] of Object.entries(tables(inGame(pairs)))) game.set(`masters/data/proto/${name}.json`, text({ entries }));
-  const add = (kind: 'Trainer' | 'Monster', name: string) =>
-    game.set(`masters/data/actor/${kind}/${name}/${name}_128.png`, png(pictures[name] ?? plain(colourOf(name))));
-  for (const { ex, actor, drawnAs = actor, exOutfit, stages } of inGame(pairs)) {
+  const game: Files = new Map(), all = inGame([...pairs, ...unlisted]);
+  for (const [name, entries] of Object.entries(tables(all))) game.set(`masters/data/proto/${name}.json`, text({ entries }));
+  const add = (kind: 'Trainer' | 'Monster', name: string) => game.set(picturePath(kind, name), png(pictures[name] ?? plain(colourOf(name))));
+  for (const { ex, actor, drawnAs = actor, exOutfit, stages } of all) {
     if (actor !== 'hero') add('Trainer', drawnAs);
     if (actor !== 'hero' && ex) add('Trainer', `${drawnAs}_expose`);
     if (ex && exOutfit) add('Trainer', `${exOutfit}_expose`);
@@ -86,6 +94,13 @@ function inGame(pairs: MadeUpPair[]): MadeUpPair[] {
   return [...new Map([...pairs.filter((p) => !p.forms), ...coloured].map((p) => [p.id, p])).values()];
 }
 
+/** Changes an entry of SyncPairsTracker's list, as a mistake there would. */
+export function mistake(sources: Copies, entry: number, change: Record<string, unknown>): void {
+  const list = JSON.parse(new TextDecoder().decode(sources.tracker.get('js/syncpairs.json')));
+  Object.assign(list.SYNCPAIRS[entry], change);
+  sources.tracker.set('js/syncpairs.json', text(list));
+}
+
 /** One entry of SyncPairsTracker's list. */
 function listed(p: MadeUpPair) {
   const [dexNumber, ...pokemonNumber] = p.number.split('|');
@@ -93,7 +108,7 @@ function listed(p: MadeUpPair) {
     trainerId: p.id, dexNumber, trainerName: p.trainer, trainerAlt: p.outfit,
     pokemonNumber: pokemonNumber.join('|'), pokemonName: p.pokemon, pokemonType: p.type,
     syncPairRole: p.role, syncPairRoleEX: p.exRole ?? '', syncPairEXPose: p.ex, syncPairSuperawakening: p.superawakening,
-    syncPairRarity: String(p.stars), releaseDate: p.released,
+    syncPairRarity: String(p.stars), releaseDate: p.released, trainerActorId: p.actor === 'hero' ? '' : p.actor,
     images: [3, 4, 5, ...(p.ex ? ['EX'] : [])].filter((stars) => stars === 'EX' || Number(stars) >= p.stars)
       .map((stars) => `icons/${p.trainer}_${pokemonNumber.join('-')}_${stars}.png`),
   };
@@ -173,14 +188,15 @@ function colourOf(name: string): Colour {
 }
 
 /** Writes a PNG. Like those of the game, it goes through the five filters that the format has for its rows. */
-export function png({ width, height, data }: Picture): Uint8Array {
-  const stride = width * 4, rows = Buffer.alloc((stride + 1) * height);
+export function png({ width, height, data: pixels }: Picture, withOpacity = true): Uint8Array {
+  const size = withOpacity ? 4 : 3, stride = width * size, rows = Buffer.alloc((stride + 1) * height);
+  const data = withOpacity ? pixels : pixels.filter((_, i) => i % 4 < 3);
   for (let y = 0; y < height; y++) {
     const filter = y % 5;
     rows[y * (stride + 1)] = filter;
     for (let x = 0; x < stride; x++) {
       const near = (across: number, down: number) => (x < across || y < down ? 0 : data[(y - down) * stride + x - across]);
-      const left = near(4, 0), up = near(0, 1), corner = near(4, 1);
+      const left = near(size, 0), up = near(0, 1), corner = near(size, 1);
       const closest = [left, up, corner].reduce((a, b) => (Math.abs(left + up - corner - b) < Math.abs(left + up - corner - a) ? b : a));
       rows[y * (stride + 1) + 1 + x] = near(0, 0) - [0, left, up, (left + up) >> 1, closest][filter];
     }
@@ -188,7 +204,7 @@ export function png({ width, height, data }: Picture): Uint8Array {
   const head = Buffer.alloc(13);
   head.writeUInt32BE(width, 0);
   head.writeUInt32BE(height, 4);
-  head.set([8, 6], 8);
+  head.set([8, withOpacity ? 6 : 2], 8);
   const chunk = (name: string, body: Uint8Array) => {
     const out = Buffer.alloc(body.length + 12);
     out.writeUInt32BE(body.length, 0);
@@ -209,7 +225,14 @@ export const pointsOf = ({ size, colours, opaque }: Points, picture: number) =>
   });
 
 /** Runs the job, and opens its files as the page does. */
+export function run(sources: Sources) {
+  const { files: { points, ...json }, problems } = makeData(sources);
+  return { data: openReferenceData({ points, ...(JSON.parse(JSON.stringify(json)) as typeof json) }), problems };
+}
+
+/** The same, when nothing is wrong. */
 export function dataFrom(sources: Sources): ReferenceData {
-  const { files: { points, ...json } } = makeData(sources);
-  return openReferenceData({ points, ...(JSON.parse(JSON.stringify(json)) as typeof json) });
+  const { data, problems } = run(sources);
+  expect(problems).toEqual([]);
+  return data;
 }

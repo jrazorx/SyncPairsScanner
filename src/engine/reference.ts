@@ -90,6 +90,8 @@ export interface Pair {
   stages: number[];
   /** Its stages are no evolution but the colours that the player picks from, in the order of SyncPairsTracker's images. */
   forms?: boolean;
+  /** Something is wrong with it, so the scanner knows its name only. It is never the answer of a reading. */
+  unread?: boolean;
 }
 
 /** `pairs.json` */

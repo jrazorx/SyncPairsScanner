@@ -1,0 +1,63 @@
+// A problem with one pair: the others come out, and this one stays in the list.
+import { expect, test } from 'vitest';
+import type { ReferenceData } from '../../src/engine/reference.ts';
+import { copies, mistake, pair, picturePath, plain, png, pointsOf, run } from './made-up.ts';
+
+const ada = pair({
+  id: '10100000000', number: '001|0901', trainer: 'Ada', outfit: 'Summer 2031', pokemon: 'Mossling', actor: 'ch0101_00_ada',
+});
+const otto = pair({ id: '10200000000', number: '002|0902', trainer: 'Otto', pokemon: 'Cinderpup' });
+
+/** The pairs that the scanner only knows by their name. */
+const unread = ({ pairs }: ReferenceData) => pairs.filter((p) => p.unread).map((p) => p.id);
+
+test.for([
+  ['is missing', undefined],
+  ['is not a picture', new TextEncoder().encode('404: Not Found')],
+  ['was cut on its way', png(plain([200, 30, 60])).subarray(0, 90)],
+] as const)('a picture %s', ([, file]) => {
+  const sources = copies([ada, otto]), path = picturePath('Trainer', 'ch0101_00_ada_expose');
+  if (file) sources.game.set(path, file);
+  else sources.game.delete(path);
+  const { data, problems } = run(sources);
+
+  expect(problems).toEqual([
+    { key: 'picture:10100000000', text: 'Ada (Summer 2031) & Mossling: ch0101_00_ada_expose is missing, or is not a picture.' },
+  ]);
+  expect(data.pairs.map((p) => p.trainer)).toEqual(['Ada', 'Otto']);
+  expect(unread(data)).toEqual(['10100000000']);
+  // What is there is kept, so that a pair that looks like this one is not taken for sure.
+  expect(data.pairs[0].looks.map((look) => pointsOf(data.trainers, look).length)).toEqual([36]);
+});
+
+test.for([
+  ['the list does not say it', '', '?001|0901', 'SyncPairsTracker does not say its number in the game.'],
+  ['it is that of another pair', '10200000000', '?001|0901', 'in the game, 10200000000 is another pair.'],
+  ['the game does not have it yet', '10900000000', '10900000000', 'the game has no pair 10900000000.'],
+])('its number in the game is odd: %s', ([, trainerId, id, text]) => {
+  const sources = copies([{ ...ada, type: 'Grass', stars: 4 }, otto]);
+  mistake(sources, 0, { trainerId });
+  const { data, problems } = run(sources);
+
+  expect(problems).toEqual([{ key: `number:${id}`, text: `Ada (Summer 2031) & Mossling: ${text}` }]);
+  // Nothing of another pair is taken for its own: only what SyncPairsTracker says is known.
+  expect(data.pairs).toMatchObject([
+    { id, trainer: 'Ada', role: 'Support', type: 'Grass', stars: 4, ex: true, looks: [], stages: [], unread: true },
+    { id: '10200000000', trainer: 'Otto', type: 'Normal', stars: 5 },
+  ]);
+  expect(unread(data)).toEqual([id]);
+  expect(data.tracker.pairs[0]).toMatchObject({ id, number: '001|0901' });
+});
+
+test.for([
+  // It happened in October 2025, for a month: a number of four digits that starts with 0.
+  ['is not written as the others', '0001|0901', ['10100000000'], 'SyncPairsTracker gives it an odd number, 0001|0901.'],
+  ['is also that of another pair', '002|0902', ['10100000000', '10200000000'], 'SyncPairsTracker gives the number 002|0902 to another pair too.'],
+] as const)("its number on SyncPairsTracker %s", ([, number, ids, text]) => {
+  const { data, problems } = run(copies([{ ...ada, number }, otto]));
+
+  expect(problems.map((p) => p.key)).toEqual(ids.map((id) => `tracker-number:${id}`));
+  expect(problems[0].text).toBe(`Ada (Summer 2031) & Mossling: ${text}`);
+  expect(unread(data)).toEqual(ids);
+  expect(data.tracker.pairs.map((p) => p.number)).toEqual([number, '002|0902']);
+});

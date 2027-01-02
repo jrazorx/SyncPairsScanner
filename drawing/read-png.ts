@@ -1,4 +1,4 @@
-// Opens a PNG in Node, without a library: 8 bits for each of red, green, blue and opacity.
+// Opens a PNG in Node, without a library: 8 bits for each of red, green and blue, and for the opacity if it is there.
 import { inflateSync } from 'node:zlib';
 
 /** Four numbers for each pixel: red, green, blue and opacity. */
@@ -9,29 +9,36 @@ export interface Picture {
 }
 
 const SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+/** How many bytes a pixel takes, by kind of PNG: without its opacity, then with it. */
+const BYTES: Record<number, number> = { 2: 3, 6: 4 };
 
 export function readPng(file: Uint8Array): Picture {
   const bytes = Buffer.from(file.buffer, file.byteOffset, file.length);
   if (!bytes.subarray(0, 8).equals(SIGNATURE)) throw new Error('not a PNG');
   const head = bytes.subarray(16, 29), width = head.readUInt32BE(0), height = head.readUInt32BE(4);
-  const [depth, colours, , , interlaced] = head.subarray(8);
-  if (depth !== 8 || colours !== 6 || interlaced) throw new Error(`a PNG of another kind: ${[...head.subarray(8)]}`);
+  const [depth, kind, , , interlaced] = head.subarray(8), pixel = BYTES[kind];
+  if (depth !== 8 || !pixel || interlaced) throw new Error(`a PNG of another kind: ${[...head.subarray(8)]}`);
 
   const parts: Buffer[] = [];
   for (let at = 8; at < bytes.length; at += bytes.readUInt32BE(at) + 12) {
     if (bytes.toString('latin1', at + 4, at + 8) === 'IDAT') parts.push(bytes.subarray(at + 8, at + 8 + bytes.readUInt32BE(at)));
   }
-  const stride = width * 4, size = height * (stride + 1);
+  const stride = width * pixel, size = height * (stride + 1);
   // What a file says about its size bounds what it may fill in memory.
   const rows = inflateSync(Buffer.concat(parts), { maxOutputLength: size });
   if (rows.length !== size) throw new Error('a PNG that is cut');
 
-  const data = new Uint8ClampedArray(height * stride);
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
   let above = new Uint8Array(stride);
   for (let y = 0; y < height; y++) {
     const start = y * (stride + 1) + 1, row = rows.subarray(start, start + stride);
-    unfilter(rows[start - 1], row, above, 4);
-    data.set(row, y * stride);
+    unfilter(rows[start - 1], row, above, pixel);
+    if (pixel === 4) data.set(row, y * stride);
+    else for (let from = 0, to = y * width * 4; from < stride; from += 3, to += 4) {
+      data[to] = row[from];
+      data[to + 1] = row[from + 1];
+      data[to + 2] = row[from + 2];
+    }
     above = row;
   }
   return { width, height, data };

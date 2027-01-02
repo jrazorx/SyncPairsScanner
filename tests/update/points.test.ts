@@ -1,7 +1,7 @@
 // The reference points that the job takes from the game's pictures.
 import { expect, test } from 'vitest';
 import type { Points } from '../../src/engine/reference.ts';
-import { copies, dataFrom, pair, paint, plain, pointsOf } from './made-up.ts';
+import { copies, dataFrom, pair, paint, picturePath, plain, png, pointsOf } from './made-up.ts';
 
 /** The colour of each picture, all of them being plain. */
 const coloursOf = (points: Points, pictures: readonly number[]) => pictures.map((picture) => {
@@ -131,4 +131,11 @@ test('the game has one pair for each colour of Alcremie, and SyncPairsTracker li
     { id: '18000020981|2', forms: true, colours }, // the last one that came out
     { id: '18000020981', forms: true, colours },
   ]);
+});
+
+test('a picture without any transparent part may come without its opacity', () => {
+  const sources = copies([pair({ id: '10100000000', ex: false, actor: 'ch0101_00_ada' })]);
+  sources.game.set(picturePath('Trainer', 'ch0101_00_ada'), png(paint((x, y) => [2 * x, 2 * y, 77]), false));
+
+  expect(pointsOf(dataFrom(sources).trainers, 0)).toEqual(TRAINER.map(([x, y]) => [x, y, 77]));
 });

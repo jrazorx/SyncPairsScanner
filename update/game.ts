@@ -4,6 +4,10 @@ import { readJson, type Copy } from './source.ts';
 
 /** What the game says about a pair. */
 export interface GamePair {
+  /** What the game calls its trainer: its own name, and the one that it is drawn under. */
+  actors: string[];
+  /** The number in the Pokédex of its Pokémon, at each stage of its evolution. */
+  pokedex: number[];
   /** Whether its trainer is the player's own avatar. */
   player: boolean;
   role: Role;
@@ -23,7 +27,7 @@ export interface GamePair {
 }
 
 export interface Game {
-  pair(id: string): GamePair;
+  pair(id: string): GamePair | undefined;
   trainerPicture(name: string): Uint8Array | undefined;
   pokemonPicture(name: string): Uint8Array | undefined;
 }
@@ -86,13 +90,16 @@ export function readGame(copy: Copy): Game {
 
   return {
     pair(id) {
-      const trainer = trainers.get(id)!, exRole = exRoles.get(id);
+      const trainer = trainers.get(id), exRole = exRoles.get(id);
+      if (!trainer) return undefined;
       const actor = actors.get(String(trainer.trainerBaseId))!, player = isPlayer(trainer);
       const drawn = drawnAs(actor), exOutfit = exOutfits.get(id);
       const forms = player ? colours(trainer).map((row) => row.monsterId) : [];
       const evolving = evolutions.filter((row) => row.trainerId === id).map((row) => row.monsterIdNext);
-      const stages = forms.length > 1 ? forms : [trainer.monsterId, ...evolving];
+      const stages = (forms.length > 1 ? forms : [trainer.monsterId, ...evolving]).map((number) => pokemon.get(number)!);
       return {
+        actors: [actor, drawn],
+        pokedex: stages.map((stage) => stage.dexNumber),
         player,
         role: ROLES[trainer.role],
         exRole: exRole && ROLES[exRole.role],
@@ -102,7 +109,7 @@ export function readGame(copy: Copy): Game {
         superawakening: superawakenings.has(id),
         fiveSided: fiveSided.has(trainer.monsterId),
         looks: player ? [] : [drawn, `${drawn}_expose`, ...(exOutfit ? [`${exOutfit}_expose`] : [])],
-        stages: stages.map((number) => pokemon.get(number)!.actorId),
+        stages: stages.map((stage) => stage.actorId),
         forms: forms.length > 1,
       };
     },
