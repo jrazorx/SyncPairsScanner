@@ -1,6 +1,7 @@
 // Every sentence of the page, with one section per block. They use the words of GLOSSARY.md, or the plainer ones that the
 // spec allows. What shows before the script is in index.html.
 export const texts = {
+  insideApp: 'This page is open inside another app, where choosing pictures may not work. Please open it in Chrome or Safari.',
   screenshots: {
     title: 'Screenshots',
     choose: 'Choose your screenshots',

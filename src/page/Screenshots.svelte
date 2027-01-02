@@ -11,7 +11,7 @@
 <section>
   <h2>{words.title}</h2>
   <button type="button" onclick={choose}>{screenshots.length ? words.add : words.choose}</button>
-  {#if state.picker === 'empty'}<p>{words.nothing}</p>{/if}
+  {#if state.picker === 'empty'}<p class="note">{words.nothing}</p>{/if}
   {#each state.scan.setAside as { id, file, reason } (id)}
     <p>{words.setAside[reason](file)}</p>
   {/each}
