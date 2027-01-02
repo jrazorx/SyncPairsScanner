@@ -25,6 +25,7 @@ const right = [
   'R', // as SyncPairsTracker writes a progress: [5/5 EX R]
   'pair list, icons', // what comes from SyncPairsTracker, as the notice says it word for word
   'Options › Backup', 'Export code', 'Import code', 'Import completed with no errors!', // what SyncPairsTracker shows
+  'Duos', 'Plateau Duo-Gemme', // what the game writes in French
 ];
 
 /** Where a text holds these words, in the singular or in the plural. */
