@@ -12,7 +12,8 @@
     "test": "vitest run --project engine --project update",
     "build": "node scripts/build.ts",
     "test:build": "vitest run --project build",
-    "test:page": "playwright test"
+    "test:page": "playwright test",
+    "data": "node scripts/data.ts"
   },
   "dependencies": {
     "svelte": "5.63.0"

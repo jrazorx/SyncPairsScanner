@@ -1,0 +1,2 @@
+# The reference points are numbers: git must not change their ends of line.
+points.bin binary
