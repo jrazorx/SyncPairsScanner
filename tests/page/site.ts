@@ -20,6 +20,8 @@ export async function serve(): Promise<Site> {
     '/': html,
     // What the browser would let through without the policy.
     '/no-policy': html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, ''),
+    // Safari before iOS 16.4, which has no canvas in a Worker. The policy says nothing of the reader's text.
+    '/no-canvas': html.replace(READER, `${READER}delete self.OffscreenCanvas;`),
   };
   const requests: string[] = [], held: (() => void)[] = [];
 

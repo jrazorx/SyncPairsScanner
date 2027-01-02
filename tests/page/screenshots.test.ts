@@ -1,5 +1,5 @@
 // Picking screenshots, and seeing their tiles.
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { drawScreenshot, type DrawnScreenshot } from '../../drawing/screenshot.ts';
 import { expect, test } from './fixtures.ts';
 import { pick } from './player.ts';
@@ -27,15 +27,8 @@ function colours(picture: Locator, rows: number): Promise<number[][]> {
   }, rows);
 }
 
-test('picking several screenshots shows the tiles of each one', async ({ page }) => {
-  const screenshots = {
-    'phone.png': drawScreenshot({ shape: 'phone', width: 1080, pairs: 200, hidden: 7.4 }),
-    'wide.png': drawScreenshot({ shape: 'wide', width: 640, pairs: 41, hidden: 7 }),
-    'tablet.png': drawScreenshot({ shape: 'tablet', width: 1536, pairs: 22 }),
-  };
-  await page.goto('/');
-  await pick(page, screenshots);
-
+/** Checks that the page shows each of these screenshots, with its own tiles, each one at its place. */
+async function expectTiles(page: Page, screenshots: Record<string, DrawnScreenshot>): Promise<void> {
   for (const [name, drawn] of Object.entries(screenshots)) {
     const screenshot = page.getByRole('listitem').filter({ hasText: name });
     await expect(screenshot).toContainText(`${drawn.tiles.length} tiles`);
@@ -44,4 +37,30 @@ test('picking several screenshots shows the tiles of each one', async ({ page })
     // Two tiles of one screenshot differ by 11 or more.
     expect(Math.max(...gaps), `${name}: ${gaps}`).toBeLessThan(6);
   }
+}
+
+const screenshots = {
+  'phone.png': drawScreenshot({ shape: 'phone', width: 1080, pairs: 200, hidden: 7.4 }),
+  'wide.png': drawScreenshot({ shape: 'wide', width: 640, pairs: 41, hidden: 7 }),
+  'tablet.png': drawScreenshot({ shape: 'tablet', width: 1536, pairs: 22 }),
+};
+
+test('picking several screenshots shows the tiles of each one', async ({ page }) => {
+  await page.goto('/');
+  await pick(page, screenshots);
+  await expectTiles(page, screenshots);
+});
+
+test('the same tiles show in a browser that has no canvas in a Worker', async ({ page }) => {
+  await page.goto('/no-canvas');
+  await pick(page, screenshots);
+  await expectTiles(page, screenshots);
+});
+
+test('screenshots picked before the reader has arrived are read as soon as it is there', async ({ page, site }) => {
+  await page.goto('/held', { waitUntil: 'commit' });
+  await pick(page, screenshots);
+  await expect(page.getByRole('listitem')).toHaveCount(0);
+  site.release();
+  await expectTiles(page, screenshots);
 });

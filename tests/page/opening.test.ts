@@ -10,6 +10,9 @@ test('the promise and the button are there before the reader and the data have a
   await expect(page.getByText('Free, no account. Your screenshots never leave this device.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choose your screenshots' }).first()).toBeEnabled();
   await expect(page.getByText(TOO_OLD)).toHaveCount(0);
+  // Safari draws nothing of a page that is still arriving, unless it holds more than 200 letters or a picture.
+  const drawn = () => page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length);
+  await expect.poll(drawn, 'the page is drawn').toBe(1);
   expect(await page.evaluate(() => document.readyState)).toBe('loading');
   site.release();
 });

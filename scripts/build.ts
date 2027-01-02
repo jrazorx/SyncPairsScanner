@@ -56,13 +56,12 @@ const policy = [
 
 const places: Record<string, string> = {
   policy: `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
-  icon: `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(read('src/page/icon.svg'))}">`,
   style: `<style>${page.style}</style>`,
   page: `<script>${script}</script>`,
   reader: `<script type="text/plain" id="reader">${inScript(reader.script)}</script>`,
   data: `<script type="application/json" id="data">${inData(JSON.stringify({ outline: JSON.parse(read('data/outline.json')) }))}</script>`,
 };
-let html = read('index.html');
+let html = read('index.html').replaceAll('src/page/icon.svg', `data:image/svg+xml,${encodeURIComponent(read('src/page/icon.svg'))}`);
 for (const [place, text] of Object.entries(places)) {
   const mark = `<!-- ${place} -->`;
   if (!html.includes(mark)) throw new Error(`index.html has no place for: ${place}`);
