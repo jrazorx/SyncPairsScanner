@@ -1,6 +1,7 @@
 // Picking screenshots, and seeing their tiles.
 import type { Locator, Page } from '@playwright/test';
 import { drawScreenshot, type DrawnScreenshot } from '../../drawing/screenshot.ts';
+import { writePng } from '../../drawing/write-png.ts';
 import { expect, test } from './fixtures.ts';
 import { pick } from './player.ts';
 
@@ -93,3 +94,11 @@ test('the name of a file is only ever shown as text', async ({ page }) => {
   await expect(page.locator('img')).toHaveCount(1);
   await expect(page.locator('b')).toHaveCount(0);
 });
+
+for (const path of ['/', '/no-canvas']) {
+  test(`an HDR screenshot, with 16 bits for each colour, is read like the others, at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await pick(page, { ...screenshots, 'hdr.png': writePng(screenshots['phone.png'].picture, 16) });
+    await expectTiles(page, { ...screenshots, 'hdr.png': screenshots['phone.png'] });
+  });
+}
