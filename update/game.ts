@@ -1,6 +1,6 @@
 // The game's tables, as Pokebip publishes them, turned into the scanner's words. Nothing else knows how they are written.
 import type { Role, Type } from '../src/engine/reference.ts';
-import { Field, SourceFiles, type Copy, type Shape } from './source.ts';
+import { Field, SourceFiles, type Copy, type Source } from './source.ts';
 
 /** What the game says about a pair. */
 export interface GamePair {
@@ -34,6 +34,37 @@ export interface Game {
   pokemonPicture(name: string): Uint8Array | undefined;
 }
 
+/** The tables that the job reads, and the fields that it needs in each one. */
+const TABLES = {
+  Trainer: {
+    trainerId: Field.id, trainerBaseId: Field.id, monsterId: Field.id, role: Field.number, type: Field.number, rarity: Field.number,
+    exScheduleId: Field.id,
+  },
+  TrainerBase: { id: Field.id, actorId: Field.file },
+  TrainerExRole: { trainerId: Field.id, role: Field.number },
+  TrainerSpecialAwaking: { trainerId: Field.id },
+  Schedule: { scheduleId: Field.id, startDate: Field.number },
+  TrainerDress: { trainerId: Field.id, actorDressId: Field.id },
+  ActorDress: { id: Field.id, actorDress: Field.file },
+  ReplaceActorKeyword: { replacedActorId: Field.file, replacingActorId: Field.file },
+  Monster: { monsterId: Field.id, monsterBaseId: Field.id },
+  MonsterBase: { monsterBaseId: Field.id, actorId: Field.file, dexNumber: Field.number },
+  MonsterEvolution: { trainerId: Field.id, monsterIdNext: Field.id },
+  MonsterVariation: { monsterId: Field.id, form: Field.number },
+};
+const tablePath = (name: string) => `masters/data/proto/${name}.json`;
+const picturePath = (kind: 'Trainer' | 'Monster', name: string) => `masters/data/actor/${kind}/${name}/${name}_128.png`;
+
+export const POKEBIP: Source = {
+  name: 'Pokebip',
+  repository: 'https://github.com/Pokebip-com/Pokebip-com.github.io.git',
+  files: [
+    ...Object.keys(TABLES).map((name) => `/${tablePath(name)}`),
+    // Most trainers also have pictures with `_st_` in their names, which the job never needs.
+    `/${picturePath('Trainer', '*')}`, '!/masters/data/actor/Trainer/*/*_st_*', `/${picturePath('Monster', '*')}`,
+  ],
+};
+
 /** The game writes them as numbers, from 0 for the roles and from 1 for the types. */
 const ROLES: readonly Role[] = [
   'Strike (Physical)', 'Strike (Special)', 'Support', 'Tech', 'Sprint', 'Field', 'Multi',
@@ -53,28 +84,24 @@ const PLAYER = 'hero';
 const by = <Row, Name extends keyof Row>(name: Name, rows: Row[]) => new Map(rows.map((row) => [row[name], row]));
 
 export function readGame(copy: Copy): Game {
-  const files = new SourceFiles('Pokebip', copy);
-  const rows = <Of extends Shape>(table: string, shape: Of) => files.rows(`masters/data/proto/${table}.json`, 'entries', shape);
-  const trainers = by('trainerId', rows('Trainer', {
-    trainerId: Field.id, trainerBaseId: Field.id, monsterId: Field.id, role: Field.number, type: Field.number, rarity: Field.number,
-    exScheduleId: Field.id,
-  }));
-  const actors = by('id', rows('TrainerBase', { id: Field.id, actorId: Field.file }));
-  const exRoles = by('trainerId', rows('TrainerExRole', { trainerId: Field.id, role: Field.number }));
-  const superawakenings = by('trainerId', rows('TrainerSpecialAwaking', { trainerId: Field.id }));
-  const schedules = by('scheduleId', rows('Schedule', { scheduleId: Field.id, startDate: Field.number }));
-  const exOutfits = by('trainerId', rows('TrainerDress', { trainerId: Field.id, actorDressId: Field.id }));
-  const outfits = by('id', rows('ActorDress', { id: Field.id, actorDress: Field.file }));
+  const files = new SourceFiles(POKEBIP, copy);
+  const rows = <Name extends keyof typeof TABLES>(name: Name) => files.rows(tablePath(name), 'entries', TABLES[name]);
+  const trainers = by('trainerId', rows('Trainer'));
+  const actors = by('id', rows('TrainerBase'));
+  const exRoles = by('trainerId', rows('TrainerExRole'));
+  const superawakenings = by('trainerId', rows('TrainerSpecialAwaking'));
+  const schedules = by('scheduleId', rows('Schedule'));
+  const exOutfits = by('trainerId', rows('TrainerDress'));
+  const outfits = by('id', rows('ActorDress'));
   /** Some characters are drawn under another name, often that of their class. */
-  const replacing = by('replacedActorId', rows('ReplaceActorKeyword', { replacedActorId: Field.file, replacingActorId: Field.file }));
-  const monsters = by('monsterId', rows('Monster', { monsterId: Field.id, monsterBaseId: Field.id }));
-  const pokemon = by('monsterBaseId', rows('MonsterBase', { monsterBaseId: Field.id, actorId: Field.file, dexNumber: Field.number }));
-  const evolutions = rows('MonsterEvolution', { trainerId: Field.id, monsterIdNext: Field.id });
-  const variations = rows('MonsterVariation', { monsterId: Field.id, form: Field.number });
+  const replacing = by('replacedActorId', rows('ReplaceActorKeyword'));
+  const monsters = by('monsterId', rows('Monster'));
+  const pokemon = by('monsterBaseId', rows('MonsterBase'));
+  const evolutions = rows('MonsterEvolution'), variations = rows('MonsterVariation');
 
   const fiveSided = new Set(variations.filter((row) => row.form === FIVE_SIDED).map((row) => row.monsterId));
-  const picture = (kind: string) => (name: string) => copy.get(`masters/data/actor/${kind}/${name}/${name}_128.png`);
-  const trainerPicture = picture('Trainer'), pokemonPicture = picture('Monster');
+  const trainerPicture = (name: string) => copy.get(picturePath('Trainer', name));
+  const pokemonPicture = (name: string) => copy.get(picturePath('Monster', name));
   const drawnAs = (actor: string) => (trainerPicture(actor) ? actor : replacing.get(actor)?.replacingActorId ?? actor);
   const actorOf = (trainerBaseId: string) => actors.get(trainerBaseId)?.actorId;
   const pokemonOf = (monsterId: string) => pokemon.get(monsters.get(monsterId)?.monsterBaseId ?? '');

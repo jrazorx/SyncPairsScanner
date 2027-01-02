@@ -1,6 +1,6 @@
 // SyncPairsTracker's list, turned into the scanner's words. Nothing else knows how the list is written.
 import { ROLES, TYPES, type Role, type Type } from '../src/engine/reference.ts';
-import { Field, SourceFiles, type Copy } from './source.ts';
+import { Field, SourceFiles, type Copy, type Source } from './source.ts';
 
 /** What SyncPairsTracker says about a pair. */
 export interface ListedPair {
@@ -36,6 +36,12 @@ export interface List {
 }
 
 const FILE = 'js/syncpairs.json';
+export const SYNC_PAIRS_TRACKER: Source = {
+  name: 'SyncPairsTracker',
+  repository: 'https://github.com/pomasters/SyncPairsTracker.git',
+  files: [`/${FILE}`],
+};
+
 const ICON = /^icons\/([^/]+)\.png$/;
 const ENTRY = {
   trainerId: Field.id,
@@ -63,7 +69,7 @@ const ENTRY = {
 const NUMBER = /^(\d{3}|[1-9]\d{3})\|\d{4}(\|\d)?$/;
 
 export function readList(copy: Copy): List {
-  const files = new SourceFiles('SyncPairsTracker', copy), entries = files.rows(FILE, 'SYNCPAIRS', ENTRY);
+  const files = new SourceFiles(SYNC_PAIRS_TRACKER, copy), entries = files.rows(FILE, 'SYNCPAIRS', ENTRY);
   const gameVersion = Field.text(files.open(FILE).VERSION)?.match(/^v?(\d+(\.\d+)+)$/)?.[1];
   if (!gameVersion) throw files.error(`${FILE} has no right VERSION.`);
 

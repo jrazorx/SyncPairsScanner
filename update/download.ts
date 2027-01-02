@@ -4,13 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import type { Copy } from './source.ts';
-
-/** Where a source is, and the files that the job reads there, written as in a `.gitignore`. */
-export interface Source {
-  repository: string;
-  files: readonly string[];
-}
+import type { Copy, Source } from './source.ts';
 
 /** Nothing of this computer's settings takes part, nothing asks for a password. */
 const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_TERMINAL_PROMPT: '0' };

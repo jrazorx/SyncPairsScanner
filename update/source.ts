@@ -1,5 +1,12 @@
 // What the two sources have in common: some files of a public repository, which are data and never run.
 
+/** Where a source is, and the files that the job reads there, written as in a `.gitignore`. */
+export interface Source {
+  name: string;
+  repository: string;
+  files: readonly string[];
+}
+
 /** A copy of a source: its files, by their path in the repository. A `Map` is one. */
 export interface Copy {
   get(path: string): Uint8Array | undefined;
@@ -39,16 +46,16 @@ type Row<Of extends Shape> = { [Name in keyof Of]: NonNullable<ReturnType<Of[Nam
 
 /** The JSON files of a source. At the first thing that is not as expected, everything stops. */
 export class SourceFiles {
-  readonly #name: string;
+  readonly #source: Source;
   readonly #copy: Copy;
 
-  constructor(name: string, copy: Copy) {
-    this.#name = name;
+  constructor(source: Source, copy: Copy) {
+    this.#source = source;
     this.#copy = copy;
   }
 
   error(text: string): SourceError {
-    return new SourceError(this.#name, text);
+    return new SourceError(this.#source.name, text);
   }
 
   unknown(what: string): never {
