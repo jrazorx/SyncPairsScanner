@@ -57,7 +57,7 @@ function make(sources: Sources, previous?: MadeFiles): Made {
   const trainers = new Album(game.trainerPicture, AREAS.trainer);
   const pokemon = new Album(game.pokemonPicture, AREAS.round, AREAS.fiveSided);
   const links = list.map((listed) => follow(listed, game)), ids = idsOf(links), problems: Problem[] = [];
-  const report = (kind: string, pair: Named, text: string) =>
+  const raise = (kind: string, pair: Named, text: string) =>
     problems.push({ key: `${kind}:${pair.id}`, text: `${nameOf(pair)}: ${text}` });
   const names = list.map(nameOf), isShared = (name: string) => names.indexOf(name) !== names.lastIndexOf(name);
   const pairs = links.map((link): Pair => {
@@ -66,13 +66,13 @@ function make(sources: Sources, previous?: MadeFiles): Made {
       id: ids.get(link)!, trainer: listed.trainer, ...(listed.outfit && { outfit: listed.outfit }), pokemon: listed.pokemon,
     };
     const placesIn = (album: Album, names: string[]) => names.flatMap((name) => album.add(name) ?? (missing.push(name), []));
-    if (odd) report('number', named, odd);
-    if (listed.oddNumber) report('tracker-number', named, listed.oddNumber);
+    if (odd) raise('number', named, odd);
+    if (listed.oddNumber) raise('tracker-number', named, listed.oddNumber);
     const said = link.found ?? byName(listed), disagreement = disagreementOf(listed, said);
-    if (disagreement) report('disagreement', named, `the sources disagree. ${disagreement}`);
+    if (disagreement) raise('disagreement', named, `the sources disagree. ${disagreement}`);
     const { player, role, exRole, type, stars, exFrom, superawakening, fiveSided, looks, stages, forms } = said;
     const places = { looks: placesIn(trainers, listed.ex ? looks : looks.slice(0, 1)), stages: placesIn(pokemon, stages) };
-    if (missing.length) report('picture', named, `Pokebip has no right picture of ${missing.join(', ')}.`);
+    if (missing.length) raise('picture', named, `Pokebip has no right picture of ${missing.join(', ')}.`);
     return {
       ...named,
       ...(isShared(nameOf(listed)) && { released: listed.released }),
@@ -110,12 +110,12 @@ function make(sources: Sources, previous?: MadeFiles): Made {
   const { added, alike } = compareAll(newestFirst, sets[0], sets[1], (look) => trainers.everywhere(look));
   for (const pair of newestFirst) {
     const others = alike.filter((couple) => couple[0] === pair && !isGivenTwice(couple)).map(([, older]) => nameOf(older));
-    if (others.length) report('alike', pair, `nothing tells it apart from ${others.join(', ')}.`);
+    if (others.length) raise('alike', pair, `nothing tells it apart from ${others.join(', ')}.`);
   }
   const couples = alike.map(([newer, older]): Couple => [newer.id, older.id]);
   const files: MadeFiles = { pairs: { gameVersion, pictures, added, alike: couples, pairs }, points, tracker: { pairs: tracked } };
   const { changed, gone } = compareRuns(openMadeFiles(files), previous && openMadeFiles(previous), say);
-  for (const pair of gone) report('gone', pair, 'SyncPairsTracker no longer lists it.');
+  for (const pair of gone) raise('gone', pair, 'SyncPairsTracker no longer lists it.');
   return { files, problems, changed };
 }
 

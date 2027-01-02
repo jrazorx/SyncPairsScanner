@@ -77,16 +77,16 @@ test('many pairs are gone: a source is wrong. A few of them are as many problems
   expect(run(copies(seven.slice(5)), known).problems).toHaveLength(5);
 });
 
-test.for<[source: string, loss: string, change: Partial<MadeUpPair>]>([
+test.for<[source: string, what: string, change: Partial<MadeUpPair>]>([
   ['SyncPairsTracker', 'can no longer reach EX', { ex: false }],
   ['Pokebip', 'have lost their EX Role', { exRole: undefined }],
   ['Pokebip', 'have lost their superawakening', { superawakening: false }],
   ['Pokebip', 'have lost their five-sided frame', { fiveSided: false }],
   ['Pokebip', 'have lost a picture', { exOutfit: undefined }],
   ['Pokebip', 'have lost a picture', { stages: ['pm0900_00_small'] }],
-])('many pairs lose together what a pair never loses, so %s is wrong: they %s, %o', ([source, loss, change]) => {
+])('many pairs lose together what a pair never loses, so %s is wrong: they %s, %o', ([source, what, change]) => {
   const changed = seven.map((p, i) => (i ? { ...p, ...change } : p));
-  const text = `${source}: 6 pairs ${loss}. The first one is Trainer 200 & Pokémon 200.`;
+  const text = `${source}: 6 pairs ${what}. The first one is Trainer 200 & Pokémon 200.`;
   expect(makeData(copies(changed), known)).toEqual({ problem: { key: `source:${source}`, text } });
   // Five pairs can have been corrected.
   expect(makeData(copies([seven[1], ...changed.slice(2), seven[0]]), known)).toHaveProperty('files');

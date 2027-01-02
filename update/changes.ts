@@ -3,7 +3,7 @@ import type { Pair, Points, MadeData, TrackedPair } from '../src/engine/referenc
 import { FEW, SourceError } from './source.ts';
 
 /** What a pair never loses, and the source that says it. When many pairs do at once, the source is wrong. */
-const KEPT: [source: string, loss: string, amount: (pair: Pair, tracked: TrackedPair) => number][] = [
+const KEPT: [source: string, what: string, amount: (pair: Pair, tracked: TrackedPair) => number][] = [
   ['SyncPairsTracker', 'are gone from its list', () => 1],
   ['SyncPairsTracker or Pokebip', 'can no longer be read', ({ unread }) => Number(!unread)],
   ['SyncPairsTracker', 'can no longer reach EX', ({ ex }) => Number(!!ex)],
@@ -44,12 +44,12 @@ export function compareRuns(
   const numbers = new Map(known.map((is) => [is.tracked.number, is]));
   // When SyncPairsTracker corrects the game's number of a pair, its own number still says which one it is.
   const steps = (before ? know(before) : []).map((was) => ({ was, is: ids.get(was.pair.id) ?? numbers.get(was.tracked.number) }));
-  for (const [source, loss, amount] of KEPT) {
+  for (const [source, what, amount] of KEPT) {
     const left = (it?: Known) => (it ? amount(it.pair, it.tracked) : 0);
     const lost = steps.filter(({ was, is }) => left(is) < left(was));
     if (lost.length <= FEW) continue;
     const [{ was, is = was }] = lost;
-    throw new SourceError(source, `${lost.length} pairs ${loss}. The first one is ${say(is.pair)}`);
+    throw new SourceError(source, `${lost.length} pairs ${what}. The first one is ${say(is.pair)}`);
   }
   const same = new Set(steps.filter(({ was, is }) => was.all === is?.all).map(({ is }) => is));
   return {
