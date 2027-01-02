@@ -19,7 +19,7 @@ declare global {
 export type FileReading = { reading: ScreenshotReading; strip?: ArrayBuffer } | { problem: Problem };
 
 /** Where a Worker finds the reader. */
-let address: string;
+let readerAddress: string;
 /** How many readers may work at once: none as long as the reader and the data, which come last in the file, are on their way. */
 let most = 0;
 let busy = 0;
@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const text = URL.createObjectURL(new Blob([textOf('reader')], { type: 'text/javascript' }));
   // The page never runs any other script than its own and this one: the policy called `reader` can give no other address.
   const policy = window.trustedTypes?.createPolicy('reader', { createScriptURL: () => text });
-  address = policy ? policy.createScriptURL('') : text;
+  readerAddress = policy ? policy.createScriptURL('') : text;
 
   const first = new Reader();
   free.push(first);
@@ -69,8 +69,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 const textOf = (id: string) => document.getElementById(id)!.textContent!;
 
 /**
- * Firefox opens the files of a Worker on the thread of the page, which stops for each one: several at once stop it for more
- * than 0.1 s. The ones of an image of the page, it opens aside. Nothing but its name tells.
+ * Firefox opens the files of a Worker on the thread of the page, and several at once stop the page for more than 0.1 s. It
+ * opens the picture of an `<img>` aside. Only its name tells.
  */
 const STOPS_THE_PAGE = navigator.userAgent.includes('Firefox/');
 
@@ -79,7 +79,7 @@ const pause = () => new Promise((turn) => setTimeout(turn));
 
 /** A Worker, which answers one question at a time. */
 class Reader {
-  readonly #worker = new Worker(address);
+  readonly #worker = new Worker(readerAddress);
   /** Whether it can open a picture. Otherwise, the page does it. */
   readonly opens = this.#ask({ reference: textOf('data') }).then((answer) => 'opens' in answer && answer.opens);
 
