@@ -12,7 +12,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     serviceWorkers: 'block', // one of them could hide a request
-    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure', // and no trace: to record one, Playwright asks for things from inside the page
   },
   projects: [
     { name: 'chromium', use: devices['Desktop Chrome'] },

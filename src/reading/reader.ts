@@ -21,12 +21,14 @@ port.onmessage = async ({ data: question }) => {
 };
 
 async function read(file: File, pen: OffscreenCanvasRenderingContext2D): Promise<Answer> {
-  const { canvas } = pen, bitmap = await createImageBitmap(file);
+  const { canvas } = pen, bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) return { problem: 'cannot be opened' };
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
   pen.drawImage(bitmap, 0, 0);
   bitmap.close();
   const reading = readScreenshot(pen.getImageData(0, 0, canvas.width, canvas.height), reference);
+  if (!reading.tiles.length) return { reading };
 
   const strip = new OffscreenCanvas(1, 1);
   drawStrip(strip, canvas, reading);

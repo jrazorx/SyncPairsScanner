@@ -11,5 +11,9 @@ export type Question =
 export type Answer =
   /** `strip` shows the tiles. It is missing when there is none, and when the page has opened the file itself. */
   | { reading: ScreenshotReading; strip?: Blob }
+  | { problem: Problem }
   /** No canvas here: the page has to open the file itself. */
   | { noCanvas: true };
+
+/** Why a file gives no reading. */
+export type Problem = 'cannot be opened';

@@ -1,7 +1,7 @@
 // The page's side of the background reading: a file in, what the reader finds in it out. They are read one at a time, in
 // the order in which they were given.
 import type { ScreenshotReading } from '../engine/index.ts';
-import type { Answer, Question } from './messages.ts';
+import type { Answer, Problem, Question } from './messages.ts';
 import { drawStrip, JPEG } from './strip.ts';
 
 declare global {
@@ -13,10 +13,7 @@ declare global {
   }
 }
 
-export interface FileReading {
-  reading: ScreenshotReading;
-  strip?: Blob;
-}
+export type FileReading = { reading: ScreenshotReading; strip?: Blob } | { problem: Problem };
 
 /** The reader and the data come last in the file. What is picked before waits for them. */
 const reader = new Promise((arrived) => document.addEventListener('DOMContentLoaded', arrived)).then(startReader);
@@ -38,13 +35,14 @@ async function openHere(file: File): Promise<FileReading> {
   const address = URL.createObjectURL(file), image = new Image(), canvas = document.createElement('canvas');
   try {
     image.src = address;
-    await image.decode();
+    if (!await image.decode().then(() => true, () => false)) return { problem: 'cannot be opened' };
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
     const pen = canvas.getContext('2d', { willReadFrequently: true })!;
     pen.drawImage(image, 0, 0);
     const { width, height, data } = pen.getImageData(0, 0, canvas.width, canvas.height);
-    const { reading } = await ask({ picture: { width, height, data } }, [data.buffer]) as FileReading;
+    const { reading } = await ask({ picture: { width, height, data } }, [data.buffer]) as { reading: ScreenshotReading };
+    if (!reading.tiles.length) return { reading };
 
     const strip = document.createElement('canvas');
     drawStrip(strip, canvas, reading);

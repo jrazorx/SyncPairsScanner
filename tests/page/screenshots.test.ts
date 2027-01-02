@@ -64,3 +64,21 @@ test('screenshots picked before the reader has arrived are read as soon as it is
   site.release();
   await expectTiles(page, screenshots);
 });
+
+for (const path of ['/', '/no-canvas']) {
+  test(`a file that cannot be opened is named and does not stop the others, at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await pick(page, { 'broken.png': Buffer.from('not a picture'), ...screenshots });
+    await expectTiles(page, screenshots);
+    await expect(page.getByText('broken.png could not be opened.')).toBeVisible();
+  });
+}
+
+test('a picture without any tile says so', async ({ page }) => {
+  await page.goto('/');
+  await pick(page, { 'menu.png': drawScreenshot({ shape: 'phone', width: 720, pairs: 0 }), ...screenshots });
+  await expectTiles(page, screenshots);
+  const menu = page.getByRole('listitem').filter({ hasText: 'menu.png' });
+  await expect(menu).toContainText('No tile found.');
+  await expect(menu.getByRole('img')).toHaveCount(0);
+});

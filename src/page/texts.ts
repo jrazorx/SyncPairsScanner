@@ -5,7 +5,10 @@ export const texts = {
     title: 'Screenshots',
     choose: 'Choose your screenshots',
     add: 'Add screenshots',
-    tiles: (count: number) => (count === 1 ? '1 tile' : `${count} tiles`),
+    tiles: (count: number) => (count === 0 ? 'No tile found.' : count === 1 ? '1 tile' : `${count} tiles`),
     strip: (file: string) => `Tiles of ${file}`,
+    setAside: {
+      'cannot be opened': (file: string) => `${file} could not be opened.`,
+    },
   },
 };

@@ -11,6 +11,9 @@
 <section>
   <h2>{words.title}</h2>
   <button type="button" onclick={choose}>{screenshots.length ? words.add : words.choose}</button>
+  {#each state.scan.setAside as { file, reason }}
+    <p>{words.setAside[reason](file)}</p>
+  {/each}
   <ul>
     {#each screenshots as { id, file, reading } (id)}
       <li>
