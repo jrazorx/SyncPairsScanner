@@ -32,6 +32,7 @@ describe.for(['phone', 'wide', 'tablet'] as const)('the shape of a screen: %s', 
       { pairs: 41, hidden: 7 }, // at its end, one tile alone on the last row
       { pairs: 22 }, // the whole box on one screen
       { pairs: 3 }, // not even one row
+      { pairs: 0 }, // no list at all
     ];
     for (const list of lists) {
       const drawn = drawScreenshot({ shape, width, ...list });

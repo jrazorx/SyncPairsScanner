@@ -82,3 +82,14 @@ test('a picture without any tile says so', async ({ page }) => {
   await expect(menu).toContainText('No tile found.');
   await expect(menu.getByRole('img')).toHaveCount(0);
 });
+
+test('the name of a file is only ever shown as text', async ({ page }) => {
+  const name = '<img src=x onerror=alert(1)><b>box', drawn = screenshots['wide.png'];
+  await page.goto('/');
+  await pick(page, { [`${name}.png`]: drawn, [`${name}.txt`]: Buffer.from('not a picture') });
+  await expectTiles(page, { [`${name}.png`]: drawn });
+  await expect(page.getByText(`${name}.txt could not be opened.`, { exact: true })).toBeVisible();
+  // The only pictures are the icon and the tiles, and no word is in bold.
+  await expect(page.locator('img')).toHaveCount(2);
+  await expect(page.locator('b')).toHaveCount(0);
+});
