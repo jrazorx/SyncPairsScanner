@@ -79,9 +79,9 @@ interface About {
 
 /** Both sources, as they are in their repositories. */
 export function copies(pairs: MadeUpPair[], { version = 'v3.1.0', pictures = {}, unlisted = [] }: About = {}): Copies {
-  const tracker: Files = new Map([['js/syncpairs.json', text({ VERSION: version, SYNCPAIRS: pairs.map(listed) })]]);
+  const tracker: Files = new Map([[LIST, text({ VERSION: version, SYNCPAIRS: pairs.map(listed) })]]);
   const game: Files = new Map(), all = inGame([...pairs, ...unlisted]);
-  for (const [name, entries] of Object.entries(tables(all))) game.set(`masters/data/proto/${name}.json`, text({ entries }));
+  for (const [name, entries] of Object.entries(tables([...all, stranger]))) game.set(table(name), text({ entries }));
   const add = (kind: 'Trainer' | 'Monster', name: string) => game.set(picturePath(kind, name), png(pictures[name] ?? plain(colourOf(name))));
   for (const { ex, actor, drawnAs = actor, exOutfit, stages } of all) {
     if (actor !== 'hero') add('Trainer', drawnAs);
@@ -100,12 +100,25 @@ function inGame(pairs: MadeUpPair[]): MadeUpPair[] {
   return [...new Map([...pairs.filter((p) => !p.forms), ...coloured].map((p) => [p.id, p])).values()];
 }
 
-/** Changes an entry of SyncPairsTracker's list, as a mistake there would. */
-export function mistake(sources: Copies, entry: number, change: Record<string, unknown>): void {
-  const list = JSON.parse(new TextDecoder().decode(sources.tracker.get('js/syncpairs.json')));
-  Object.assign(list.SYNCPAIRS[entry], change);
-  sources.tracker.set('js/syncpairs.json', text(list));
+/** The game's tables are never empty: they also hold hundreds of pairs that nobody can have, without any picture. */
+const stranger = pair({
+  id: '19900000000', trainer: 'Guard', exRole: 'Multi', exFrom: 1_940_000_000, superawakening: true, fiveSided: true,
+  exOutfit: 'ch0990_05_guard', drawnAs: 'ch0991_00_guards', stages: ['pm0989_00_egg', 'pm0990_00_bird'],
+});
+
+export const LIST = 'js/syncpairs.json';
+export const table = (name: string) => `masters/data/proto/${name}.json`;
+
+/** Changes a file of a copy. */
+export function rewrite(files: Files, path: string, change: (json: any) => void): void {
+  const json = JSON.parse(new TextDecoder().decode(files.get(path)));
+  change(json);
+  files.set(path, text(json));
 }
+
+/** Changes an entry of SyncPairsTracker's list, as a mistake there would. */
+export const mistake = (sources: Copies, entry: number, change: Record<string, unknown>) =>
+  rewrite(sources.tracker, LIST, (list) => Object.assign(list.SYNCPAIRS[entry], change));
 
 /** One entry of SyncPairsTracker's list. */
 function listed(p: MadeUpPair) {
@@ -113,7 +126,7 @@ function listed(p: MadeUpPair) {
   return {
     trainerId: p.id, dexNumber, trainerName: p.trainer, trainerAlt: p.outfit,
     pokemonNumber: pokemonNumber.join('|'), pokemonName: p.pokemon, pokemonType: p.type,
-    syncPairRole: p.role, syncPairRoleEX: p.exRole ?? '', syncPairEXPose: p.ex, syncPairSuperawakening: p.superawakening,
+    syncPairRole: p.role, syncPairRoleEX: p.exRole ?? '', syncPairEXPose: p.ex, syncPairEXColor: p.ex && !!p.exOutfit, syncPairSuperawakening: p.superawakening,
     syncPairRarity: String(p.stars), releaseDate: p.released, trainerActorId: p.actor === 'hero' ? '' : p.actor,
     images: [3, 4, 5, ...(p.ex ? ['EX'] : [])].filter((stars) => stars === 'EX' || Number(stars) >= p.stars)
       .map((stars) => `icons/${p.trainer}_${pokemonNumber.join('-')}_${stars}.png`),
@@ -232,7 +245,9 @@ export const pointsOf = ({ size, colours, opaque }: Points, picture: number) =>
 
 /** Runs the job, and opens its files as the page does. */
 export function run(sources: Sources) {
-  const { files: { points, ...json }, problems } = makeData(sources);
+  const made = makeData(sources);
+  if ('problem' in made) throw new Error(made.problem.text);
+  const { files: { points, ...json }, problems } = made;
   return { data: openReferenceData({ points, ...(JSON.parse(JSON.stringify(json)) as typeof json) }), problems };
 }
 

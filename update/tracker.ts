@@ -1,6 +1,6 @@
 // SyncPairsTracker's list, turned into the scanner's words. Nothing else knows how the list is written.
-import type { Role, Type } from '../src/engine/reference.ts';
-import { readJson, type Copy } from './source.ts';
+import { ROLES, TYPES, type Role, type Type } from '../src/engine/reference.ts';
+import { Field, SourceFiles, type Copy } from './source.ts';
 
 /** What SyncPairsTracker says about a pair. */
 export interface ListedPair {
@@ -20,29 +20,13 @@ export interface ListedPair {
   type: Type;
   stars: number;
   ex: boolean;
+  /** Whether its trainer has an outfit of its own at EX. */
+  exOutfit: boolean;
   superawakening: boolean;
   /** The names of its reference icons. */
   images: string[];
   /** When it came out, in seconds. */
   released: number;
-}
-
-interface Entry {
-  trainerId: string;
-  dexNumber: string;
-  pokemonNumber: string;
-  trainerName: string;
-  trainerAlt: string;
-  pokemonName: string;
-  pokemonType: Type;
-  syncPairRole: Role;
-  syncPairRoleEX: Role | '';
-  syncPairEXPose: boolean;
-  syncPairSuperawakening: boolean;
-  syncPairRarity: string;
-  images: string[];
-  releaseDate: number;
-  trainerActorId: string;
 }
 
 export interface List {
@@ -51,18 +35,48 @@ export interface List {
   pairs: ListedPair[];
 }
 
+const FILE = 'js/syncpairs.json';
+const ICON = /^icons\/([^/]+)\.png$/;
+const ENTRY = {
+  trainerId: Field.id,
+  dexNumber: Field.text,
+  trainerName: Field.name,
+  trainerAlt: Field.text,
+  trainerActorId: Field.text,
+  pokemonNumber: Field.text,
+  pokemonName: Field.name,
+  pokemonType: Field.name,
+  syncPairRole: Field.name,
+  syncPairRoleEX: Field.text,
+  syncPairEXPose: Field.yesNo,
+  syncPairEXColor: Field.yesNo,
+  syncPairSuperawakening: Field.yesNo,
+  syncPairRarity: Field.number,
+  releaseDate: Field.number,
+  images(paths: unknown) {
+    const names = Array.isArray(paths) ? paths.map((path) => Field.text(path)?.match(ICON)?.[1]) : [undefined];
+    return names.every((name) => name !== undefined) ? names : undefined;
+  },
+};
+
 /** The trainer's number on the site, then that of the Pokémon, then which one it is when several pairs have both. */
 const NUMBER = /^(\d{3}|[1-9]\d{3})\|\d{4}(\|\d)?$/;
 
 export function readList(copy: Copy): List {
-  const { VERSION, SYNCPAIRS } = readJson(copy, 'js/syncpairs.json') as { VERSION: string; SYNCPAIRS: Entry[] };
-  const numbers = SYNCPAIRS.map((entry) => `${entry.dexNumber}|${entry.pokemonNumber}`);
+  const files = new SourceFiles('SyncPairsTracker', copy), entries = files.rows(FILE, 'SYNCPAIRS', ENTRY);
+  const gameVersion = Field.text(files.open(FILE).VERSION)?.match(/^v?(\d+(\.\d+)+)$/)?.[1];
+  if (!gameVersion) throw files.error(`${FILE} has no right VERSION.`);
+
+  const numbers = entries.map((entry) => `${entry.dexNumber}|${entry.pokemonNumber}`);
   const oddNumber = (number: string) => {
     if (!NUMBER.test(number)) return `SyncPairsTracker gives it an odd number, ${number}.`;
     if (numbers.indexOf(number) !== numbers.lastIndexOf(number)) return `SyncPairsTracker gives the number ${number} to another pair too.`;
     return undefined;
   };
-  const pairs = SYNCPAIRS.map((entry, i): ListedPair => ({
+  const role = (word: string) => ROLES.find((known) => known === word) ?? files.unknown(`the role ${word}`);
+  const type = (word: string) => TYPES.find((known) => known === word) ?? files.unknown(`the type ${word}`);
+
+  const pairs = entries.map((entry, i): ListedPair => ({
     id: entry.trainerId,
     number: numbers[i],
     oddNumber: oddNumber(numbers[i]),
@@ -72,14 +86,15 @@ export function readList(copy: Copy): List {
     // The list leaves it empty for the player's own avatar.
     actor: entry.trainerActorId || 'hero',
     pokedex: Number(entry.pokemonNumber.split('|')[0]),
-    role: entry.syncPairRole,
-    exRole: entry.syncPairRoleEX || undefined,
-    type: entry.pokemonType,
-    stars: Number(entry.syncPairRarity),
+    role: role(entry.syncPairRole),
+    exRole: entry.syncPairRoleEX ? role(entry.syncPairRoleEX) : undefined,
+    type: type(entry.pokemonType),
+    stars: files.stars(entry.syncPairRarity),
     ex: entry.syncPairEXPose,
+    exOutfit: entry.syncPairEXColor,
     superawakening: entry.syncPairSuperawakening,
-    images: entry.images.map((path) => path.replace(/^icons\/|\.png$/g, '')),
+    images: entry.images,
     released: entry.releaseDate,
   }));
-  return { gameVersion: VERSION.replace('v', ''), pairs };
+  return { gameVersion, pairs };
 }

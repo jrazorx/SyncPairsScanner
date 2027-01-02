@@ -4,7 +4,7 @@ import { AREAS, packPoints, type Area, type Couple, type Pair, type PairsFile, t
 import { readGame, type Game, type GamePair } from './game.ts';
 import { compareAll } from './look-alikes.ts';
 import { takePoints, type Taken } from './points.ts';
-import type { Copy } from './source.ts';
+import { SourceError, type Copy } from './source.ts';
 import { readList, type ListedPair } from './tracker.ts';
 
 export interface Sources {
@@ -21,7 +21,7 @@ export interface MadeFiles {
 
 /** Something that the owner has to look at. */
 export interface Problem {
-  /** What is wrong, then the pair: the same from one run to the next. */
+  /** What is wrong, then the pair or the source: the same from one run to the next. */
   key: string;
   /** One sentence. */
   text: string;
@@ -30,7 +30,27 @@ export interface Problem {
 /** The game gave this Player & Alcremie twice, a year apart. SyncPairsTracker lists it twice, and nothing is wrong. */
 const GIVEN_TWICE = '18000020981';
 
-export function makeData(sources: Sources): { files: MadeFiles; problems: Problem[] } {
+export interface Made {
+  files: MadeFiles;
+  /** What is wrong with some pairs. All the rest is right. */
+  problems: Problem[];
+}
+
+/** A whole source is wrong, so nothing comes out. */
+export interface Stopped {
+  problem: Problem;
+}
+
+export function makeData(sources: Sources): Made | Stopped {
+  try {
+    return make(sources);
+  } catch (error) {
+    if (!(error instanceof SourceError)) throw error;
+    return { problem: { key: `source:${error.source}`, text: error.message } };
+  }
+}
+
+function make(sources: Sources): Made {
   const { gameVersion, pairs: list } = readList(sources.tracker), game = readGame(sources.game);
   const trainers = new Album(game.trainerPicture, AREAS.trainer);
   const pokemon = new Album(game.pokemonPicture, AREAS.round, AREAS.fiveSided);
@@ -103,25 +123,27 @@ interface Link {
 function follow(listed: ListedPair, game: Game): Link {
   const { id, number, actor, pokedex } = listed, found = game.pair(id);
   if (!id) return { listed, id: `?${number}`, odd: 'SyncPairsTracker does not say its number in the game.' };
-  if (!found) return { listed, id, odd: `the game has no pair ${id}.` };
+  if (!found) return { listed, id, odd: `the game's tables have no pair ${id}, or only a part of it.` };
   if (found.actors.includes(actor) && found.pokedex.includes(pokedex)) return { listed, id, found };
   return { listed, id: `?${number}`, odd: `in the game, ${id} is another pair.` };
 }
 
 /** What is known of a pair that the game's tables say nothing about. */
-const byName = ({ actor, role, exRole, type, stars, superawakening }: ListedPair): Omit<GamePair, 'actors' | 'pokedex'> => ({
-  player: actor === 'hero', role, exRole, type, stars, superawakening, fiveSided: false, looks: [], stages: [], forms: false,
+const byName = ({ actor, role, exRole, type, stars, exOutfit, superawakening }: ListedPair): Omit<GamePair, 'actors' | 'pokedex'> => ({
+  player: actor === 'hero', role, exRole, type, stars, exOutfit, superawakening, fiveSided: false, looks: [], stages: [], forms: false,
 });
 
-type SaidByBoth = Pick<ListedPair, 'role' | 'exRole' | 'type' | 'stars' | 'superawakening'>;
+type SaidByBoth = Pick<ListedPair, 'role' | 'exRole' | 'type' | 'stars' | 'superawakening' | 'exOutfit'>;
 
-const inWords = ({ role, exRole, type, stars, superawakening }: SaidByBoth) => [
-  `role ${role}`, exRole ? `EX Role ${exRole}` : 'no EX Role', `type ${type}`, `${stars} stars`, `${superawakening ? 'a' : 'no'} superawakening`,
+const inWords = ({ role, exRole, type, stars, superawakening, exOutfit }: SaidByBoth) => [
+  `role ${role}`, exRole ? `EX Role ${exRole}` : 'no EX Role', `type ${type}`, `${stars} stars`,
+  `${superawakening ? 'a' : 'no'} superawakening`, `${exOutfit ? 'an' : 'no'} outfit for EX`,
 ];
 
-/** What the two sources do not say alike about a pair, if anything. */
-function disagreementOf(listed: SaidByBoth, found: SaidByBoth): string | undefined {
-  const list = inWords(listed), game = inWords(found), differ = list.map((words, i) => words !== game[i]);
+/** What the two sources do not say alike about a pair, if anything. Whether it can reach EX is for SyncPairsTracker alone to say. */
+function disagreementOf(listed: ListedPair, found: SaidByBoth): string | undefined {
+  const list = inWords(listed), game = inWords(listed.ex ? found : { ...found, exOutfit: listed.exOutfit });
+  const differ = list.map((words, i) => words !== game[i]);
   const only = (words: string[]) => words.filter((_, i) => differ[i]).join(', ');
   return differ.includes(true) ? `The game says ${only(game)}, and SyncPairsTracker says ${only(list)}.` : undefined;
 }
