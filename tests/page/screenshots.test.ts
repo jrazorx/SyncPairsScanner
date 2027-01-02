@@ -102,3 +102,20 @@ for (const path of ['/', '/no-canvas']) {
     await expectTiles(page, { ...screenshots, 'hdr.png': screenshots['phone.png'] });
   });
 }
+
+for (const path of ['/', '/no-canvas']) {
+  // A private tab of an iPhone gives a wrong one, and nothing says that the screenshots come from this device.
+  test(`only the size of the pictures counts, and the page never asks for the one of the screen, at ${path}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const asked: string[] = [], given = { screen: { width: 414, height: 896 }, devicePixelRatio: 3 };
+      Object.assign(window, { asked });
+      for (const [name, value] of Object.entries(given)) {
+        Object.defineProperty(window, name, { get: () => (asked.push(name), value) });
+      }
+    });
+    await page.goto(path);
+    await pick(page, screenshots);
+    await expectTiles(page, screenshots);
+    expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual([]);
+  });
+}
