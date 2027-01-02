@@ -6,7 +6,6 @@ export const texts = {
     title: 'Screenshots',
     choose: 'Choose your screenshots',
     add: 'Add screenshots',
-    nothing: 'No picture arrived. If you chose some, try again with fewer at a time.',
     tiles: (count: number) => (count === 0 ? 'No tile found.' : count === 1 ? '1 tile' : `${count} tiles`),
     strip: (file: string) => `Tiles of ${file}`,
     setAside: {
@@ -31,6 +30,7 @@ export const texts = {
     iPhone: 'On an iPhone, tap Done once and wait: nothing moves at first.',
   },
   bar: {
+    nothing: 'No picture arrived. If you chose some, try again with fewer at a time.',
     waiting: 'Waiting for your pictures',
     reading: (now: number, of: number) => `Reading ${now} of ${of}`,
   },

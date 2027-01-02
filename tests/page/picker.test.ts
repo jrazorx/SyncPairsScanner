@@ -1,11 +1,13 @@
 // The browser's picker: what the page says while it is open, and when it closes without a picture.
 import type { FileChooser, Page } from '@playwright/test';
 import { drawScreenshot } from '../../drawing/screenshot.ts';
+import { writePng } from '../../drawing/write-png.ts';
 import { expect, test } from './fixtures.ts';
 import { pick } from './player.ts';
 
 const WAITING = 'Waiting for your pictures';
 const NOTHING = 'No picture arrived. If you chose some, try again with fewer at a time.';
+const screenshot = drawScreenshot({ shape: 'wide', width: 640, pairs: 5 });
 
 /** Opens the picker, and leaves it open. */
 async function openPicker(page: Page): Promise<FileChooser> {
@@ -43,9 +45,40 @@ for (const [how, close] of CLOSINGS) {
     await expect(page.getByText(/^Reading/)).toHaveCount(0);
 
     // The next try starts afresh, and a picture that arrives takes the advice away.
-    await pick(page, { 'one.png': drawScreenshot({ shape: 'wide', width: 640, pairs: 5 }) });
+    await pick(page, { 'one.png': screenshot });
     await expect(page.getByRole('listitem')).toHaveCount(1);
     await expect(page.getByText(NOTHING)).toHaveCount(0);
     await expect(page.getByText(WAITING)).toHaveCount(0);
   });
 }
+
+test('the advice is in sight wherever the page is scrolled, and a screen reader says it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto('/');
+  // A screen reader says what comes into an element that was there before, and may miss one that comes with its words.
+  const spoken = await page.getByRole('status').elementHandle();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose your screenshots' }).last().click();
+  const lastStep = page.getByText('do the same on the Sync Grid tab');
+  await lastStep.scrollIntoViewIfNeeded();
+  await (await chooser).setFiles([]);
+  await expect(page.getByText(NOTHING)).toBeInViewport({ ratio: 1 });
+  await expect(lastStep).toBeInViewport();
+  expect(await spoken!.textContent()).toBe(NOTHING);
+});
+
+test('when screenshots are there already, the advice comes with a button to add some', async ({ page }) => {
+  const read = page.getByRole('listitem').filter({ hasText: '.png' }), add = page.getByRole('button', { name: 'Add screenshots' });
+  await page.goto('/');
+  await pick(page, { 'one.png': screenshot });
+  await expect(read).toHaveCount(1);
+  await pick(page, {});
+  await expect(page.getByText(NOTHING)).toBeInViewport({ ratio: 1 });
+  await expect(add).toHaveCount(2);
+
+  const chooser = page.waitForEvent('filechooser');
+  await add.last().click();
+  await (await chooser).setFiles({ name: 'two.png', mimeType: 'image/png', buffer: writePng(screenshot.picture) });
+  await expect(read).toHaveCount(2);
+  await expect(page.getByText(NOTHING)).toHaveCount(0);
+});

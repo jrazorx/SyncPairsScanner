@@ -92,6 +92,18 @@ test('more screenshots can be added while the first ones are read', async ({ pag
   await expect(page.getByText(/^Reading/)).toHaveCount(0);
 });
 
+test('a pick that gives nothing leaves the counter in sight', async ({ page }) => {
+  await openWithCores(page, 2);
+  const answer = await slowDown(page);
+  await pick(page, screenshots(4));
+  await answer(1);
+  await pick(page, {});
+  await expect(page.getByText('No picture arrived.')).toBeInViewport();
+  await expect(page.getByText('Reading 2 of 4')).toBeInViewport();
+  await answer(3);
+  await expectAll(page, screenshots(4));
+});
+
 for (const [cores, most] of [[undefined, 1], [1, 1], [2, 1], [4, 3], [5, 4], [16, 4]] as const) {
   test(`a device with this number of cores reads with this number of Workers: ${cores}, ${most}`, async ({ page }) => {
     await openWithCores(page, cores);
