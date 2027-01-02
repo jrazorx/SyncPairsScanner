@@ -147,6 +147,7 @@ for (const path of ['/', '/no-canvas']) {
     await expectAll(page, screenshots(5));
     await expect(page.getByText('heavy.png could not be read.', { exact: true })).toBeVisible();
     await expect(page.getByText(/^Reading/)).toHaveCount(0);
+    await expect.poll(() => page.workers().length, 'a Worker in trouble does not stay beside the one that replaces it').toBe(1);
     complaints.length = 0;
   });
 }
