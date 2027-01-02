@@ -45,9 +45,14 @@ export function makeData(sources: Sources, previous?: MadeFiles): Made | Stopped
   try {
     return make(sources, previous);
   } catch (error) {
-    if (!(error instanceof SourceError)) throw error;
-    return { problem: { key: `source:${error.source}`, text: error.message } };
+    return stop(error);
   }
+}
+
+/** What comes out when a whole source is wrong. Any other error is a mistake of the job itself. */
+export function stop(error: unknown): Stopped {
+  if (!(error instanceof SourceError)) throw error;
+  return { problem: { key: `source:${error.source}`, text: error.message } };
 }
 
 function make(sources: Sources, previous?: MadeFiles): Made {
