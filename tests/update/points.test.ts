@@ -127,6 +127,28 @@ test('the game has a pair for each colour of Alcremie, SyncPairsTracker lists on
   ]);
 });
 
+test.for([
+  ['role', { role: 'Tech' }], ['type', { type: 'Fairy' }], ['stars', { stars: 5 }],
+] as const)("a Player's pair with the same Pokémon and another %s is a pair of its own, not one more colour", ([, other]) => {
+  const later = pair({
+    ...alcremies[0], id: '18000030000', number: '001|0869|3', forms: undefined, stages: ['pm0869_15_cake'], ...other,
+  });
+  const { pairs } = dataFrom(copies([...alcremies, later]));
+
+  expect(pairs.map(({ forms, stages }) => [forms, stages.length])).toEqual([[true, 3], [true, 3], [undefined, 1]]);
+});
+
+test('a picture gives the same points whatever the filters that its rows were written with', () => {
+  const busy = paint((x, y) => [(x * 37 + y * 91) % 256, (x * y * 7) % 256, (x * x + y * 3) % 256]);
+  const pointsWith = (filters: number[]) => {
+    const sources = copies([pair({ id: '10100000000', ex: false, actor: 'ch0101_00_ada' })]);
+    sources.game.set(picturePath('Trainer', 'ch0101_00_ada'), png(busy, true, filters));
+    return pointsOf(dataFrom(sources).trainers, 0);
+  };
+
+  for (const filter of [1, 2, 3, 4]) expect(pointsWith([0, filter])).toEqual(pointsWith([0]));
+});
+
 test('a picture without any transparent part may come without its opacity', () => {
   const sources = copies([pair({ id: '10100000000', ex: false, actor: 'ch0101_00_ada' })]);
   sources.game.set(picturePath('Trainer', 'ch0101_00_ada'), png(paint((x, y) => [2 * x, 2 * y, 77]), false));

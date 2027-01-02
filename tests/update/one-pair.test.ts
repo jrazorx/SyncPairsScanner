@@ -50,6 +50,24 @@ test.for([
 });
 
 test.for([
+  ['trainer', { actor: ada.actor }], ['Pokémon', { number: '002|0901', stages: ada.stages }],
+] as const)('its number in the game is that of another pair with the same %s', ([, same]) => {
+  const other = { ...otto, ...same }, sources = copies([ada, other]);
+  mistake(sources, 0, { trainerId: other.id });
+
+  expect(run(sources).problems).toEqual([
+    { key: 'number:?001|0901', text: 'Ada (Summer 2031) & Mossling: in the game, 10200000000 is another pair.' },
+  ]);
+});
+
+test("a Player's pair that the game does not have yet says all the same that it is one", () => {
+  const sources = copies([pair({ id: '18000000000', number: '001|0901', trainer: 'Player', actor: 'hero' }), otto]);
+  mistake(sources, 0, { trainerId: '18900000000' });
+
+  expect(run(sources).data.pairs[0]).toMatchObject({ id: '18900000000', player: true, looks: [], unread: true });
+});
+
+test.for([
   ['what its trainer is called', 'TrainerBase', 0],
   ['its outfit', 'ActorDress', 0],
   ['the day its EX opens', 'Schedule', 2],

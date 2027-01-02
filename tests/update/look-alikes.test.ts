@@ -1,6 +1,6 @@
 // Pairs whose pictures look alike: each one is compared with all the others.
 import { expect, test } from 'vitest';
-import { alcremies, copies, dataFrom, pair, paint, run } from './made-up.ts';
+import { alcremies, copies, dataFrom, pair, paint, plain, run } from './made-up.ts';
 
 /** A grey picture with brighter places: the first pixel of each one, the last one, and by how much. */
 const grey = (...brighter: [left: number, top: number, right: number, bottom: number, by: number][]) => paint((x, y) => {
@@ -31,9 +31,19 @@ test('two trainers that only differ between the points get more points, where th
   expect(alike).toEqual([]);
 });
 
+test('what the 36 usual points see counts too, so that up to twelve more can be enough', () => {
+  // At each point, 6² + 6² + 8² = 136. Under 80² = 6400 with 47 points, and over it with 48.
+  const pictures = { ch0101_00_ada: plain([100, 100, 100]), ch0102_00_bea: plain([106, 106, 108]) };
+  const { added, alike } = dataFrom(copies([ada, bea], { pictures }));
+
+  expect(added.map(({ cells }) => cells.length)).toEqual([12]);
+  expect(alike).toEqual([]);
+});
+
 test.for([
   ['they have the same pictures', { ch0101_00_ada: grey(), ch0102_00_bea: grey() }],
-  ['twelve more points would not be enough', { ch0101_00_ada: grey(), ch0102_00_bea: grey([0, 0, 127, 127, 3]) }],
+  // At each point, 2² + 8² + 8² = 132. It would take 49 of them, and there are 36.
+  ['twelve more points would not be enough', { ch0101_00_ada: plain([100, 100, 100]), ch0102_00_bea: plain([102, 108, 108]) }],
   ['only their Pokémon differ, and too little', {
     ch0101_00_ada: grey(), ch0102_00_bea: grey(), pm0901_00_moss: grey(), pm0901_01_moss: grey([0, 0, 127, 127, 8]),
   }],

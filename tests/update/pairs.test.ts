@@ -22,6 +22,15 @@ test('SyncPairsTracker says that a pair exists, its names and its EX; the game s
   ]);
 });
 
+// The game's tables have a day for four pairs that could not reach EX in January 2027.
+test('a pair that cannot reach EX has no day for it, even when the game has one', () => {
+  const sources = copies([pair({ id: '10100000000', exFrom: 1_940_000_000 })]);
+  mistake(sources, 0, { syncPairEXPose: false });
+  const [{ ex, exFrom }] = dataFrom(sources).pairs;
+
+  expect({ ex, exFrom }).toEqual({ ex: undefined, exFrom: undefined });
+});
+
 test('the data says which version of the game it goes up to', () => {
   expect(dataFrom(copies([pair({ id: '10100000000' })], { version: 'v3.14.1' })).gameVersion).toBe('3.14.1');
 });

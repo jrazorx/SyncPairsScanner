@@ -210,12 +210,12 @@ function colourOf(name: string): Colour {
   return [(code & 15) * 17, ((code >> 4) & 15) * 17, ((code >> 8) & 15) * 17];
 }
 
-/** Writes a PNG. Like those of the game, it goes through the five filters that the format has for its rows. */
-export function png({ width, height, data: pixels }: Picture, withOpacity = true): Uint8Array {
+/** Writes a PNG. Like those of the game, it goes through the five filters that the format has for its rows, from 0 to 4. */
+export function png({ width, height, data: pixels }: Picture, withOpacity = true, filters = [0, 1, 2, 3, 4]): Uint8Array {
   const size = withOpacity ? 4 : 3, stride = width * size, rows = Buffer.alloc((stride + 1) * height);
   const data = withOpacity ? pixels : pixels.filter((_, i) => i % 4 < 3);
   for (let y = 0; y < height; y++) {
-    const filter = y % 5;
+    const filter = filters[y % filters.length];
     rows[y * (stride + 1)] = filter;
     for (let x = 0; x < stride; x++) {
       const near = (across: number, down: number) => (x < across || y < down ? 0 : data[(y - down) * stride + x - across]);
