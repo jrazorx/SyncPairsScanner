@@ -1,6 +1,6 @@
 // Takes the reference points of a picture of the game.
+import type { Picture } from '../src/engine/index.ts';
 import type { PictureArea } from '../src/engine/reference.ts';
-import type { Picture } from '../drawing/read-png.ts';
 
 /** The colours of a picture at some cells of an area, as if the game had drawn it on a tile. */
 export interface Taken {

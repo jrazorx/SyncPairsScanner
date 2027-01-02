@@ -1,5 +1,6 @@
 // The pictures of the game that the pairs need, and the reference points taken from them.
-import { readPng, type Picture } from '../drawing/read-png.ts';
+import { readPng } from '../drawing/read-png.ts';
+import type { Picture } from '../src/engine/index.ts';
 import type { PictureArea, Points } from '../src/engine/reference.ts';
 import { takePoints, type Taken } from './points.ts';
 

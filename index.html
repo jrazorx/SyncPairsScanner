@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- What shows before any script. scripts/build.ts puts the rest in the places marked below. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- policy -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SyncPairsScanner</title>
+<link rel="icon" href="src/page/icon.svg">
+<!-- style -->
+</head>
+<body>
+<header>
+  <!-- Safari draws nothing of a page that is still arriving, unless it holds more than 200 letters, or a drawing that says
+       itself that it is 32 pixels wide and high, or more. In an img, the icon would now and then open too late to count. -->
+  <p><span aria-hidden="true"><!-- icon --></span> SyncPairsScanner</p>
+  <h1>Your box, from screenshots to SyncPairsTracker</h1>
+  <p>Free, no account. Your screenshots never leave this device.</p>
+</header>
+<div id="app"></div>
+<!-- page -->
+<!-- After the script, which hides it: before, it would show on a slow network until the script arrives. -->
+<p id="old">The scanner cannot start in this browser. It needs iOS 15.5, Chrome 111, Firefox 114 or Samsung Internet 22, or newer.</p>
+<!-- reader -->
+<!-- data -->
+</body>
+</html>

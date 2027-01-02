@@ -1,0 +1,36 @@
+// The reader, which runs in a Worker: it opens a picture, finds its tiles and cuts them out. Its text stands near the end
+// of the built file, and the page starts it from there.
+import { readScreenshot } from '../engine/index.ts';
+import type { Answer, Question } from './messages.ts';
+import { drawStrip, JPEG } from './strip.ts';
+
+// TypeScript only knows the `self` of a page.
+const port = self as unknown as {
+  onmessage: (event: MessageEvent<Question>) => void;
+  postMessage(answer: Answer): void;
+};
+
+/** One canvas for every screenshot. Before iOS 16.4, a Worker has none. */
+const pen = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+let reference: { outline: number[] };
+
+port.onmessage = async ({ data: question }) => {
+  if ('reference' in question) reference = JSON.parse(question.reference);
+  else if ('picture' in question) port.postMessage({ reading: readScreenshot(question.picture, reference) });
+  else port.postMessage(pen ? await read(question.file, pen) : { noCanvas: true });
+};
+
+async function read(file: File, pen: OffscreenCanvasRenderingContext2D): Promise<Answer> {
+  const { canvas } = pen, bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) return { problem: 'cannot be opened' };
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  pen.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const reading = readScreenshot(pen.getImageData(0, 0, canvas.width, canvas.height), reference);
+  if (!reading.tiles.length) return { reading };
+
+  const strip = new OffscreenCanvas(1, 1);
+  drawStrip(strip, canvas, reading);
+  return { reading, strip: await strip.convertToBlob(JPEG) };
+}
