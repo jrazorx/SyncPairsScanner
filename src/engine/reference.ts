@@ -145,8 +145,8 @@ export interface Points {
   opaque: Uint8Array;
 }
 
-/** The files of `data/`, the JSON ones being parsed. */
-export interface ReferenceFiles {
+/** The files of `data/` that the update job writes, the JSON ones being parsed. */
+export interface MadeFiles {
   pairs: PairsFile;
   points: Uint8Array;
   tracker: TrackerFile;
@@ -167,7 +167,7 @@ export interface ReferenceData {
   tracker: TrackerFile;
 }
 
-export function openReferenceData({ pairs, points, tracker }: ReferenceFiles): ReferenceData {
+export function openReferenceData({ pairs, points, tracker }: MadeFiles): ReferenceData {
   const { gameVersion, pictures, added, alike } = pairs;
   let at = 0;
   const next = (count: number, { points: { length: size } }: Area): Points => {

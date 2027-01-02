@@ -1,6 +1,9 @@
 // The update job without its surroundings: copies of the two sources go in, the files of `data/` come out.
 import { readPng, type Picture } from '../drawing/read-png.ts';
-import { AREAS, packPoints, type Area, type Couple, type Pair, type PairsFile, type Points, type TrackerFile } from '../src/engine/reference.ts';
+import {
+  AREAS, openReferenceData, packPoints, type Area, type Couple, type MadeFiles, type Pair, type Points,
+} from '../src/engine/reference.ts';
+import { changedPairs, gonePairs } from './changes.ts';
 import { readGame, type Game, type GamePair } from './game.ts';
 import { compareAll } from './look-alikes.ts';
 import { takePoints, type Taken } from './points.ts';
@@ -10,13 +13,6 @@ import { readList, type ListedPair } from './tracker.ts';
 export interface Sources {
   tracker: Copy;
   game: Copy;
-}
-
-/** The files that the job writes. */
-export interface MadeFiles {
-  pairs: PairsFile;
-  points: Uint8Array;
-  tracker: TrackerFile;
 }
 
 /** Something that the owner has to look at. */
@@ -34,6 +30,8 @@ export interface Made {
   files: MadeFiles;
   /** What is wrong with some pairs. All the rest is right. */
   problems: Problem[];
+  /** The ids of the pairs that are new, or of which something changed. */
+  changed: string[];
 }
 
 /** A whole source is wrong, so nothing comes out. */
@@ -41,16 +39,17 @@ export interface Stopped {
   problem: Problem;
 }
 
-export function makeData(sources: Sources): Made | Stopped {
+/** `previous` holds the files of the run before. They change nothing in the new ones, which only depend on the sources. */
+export function makeData(sources: Sources, previous?: MadeFiles): Made | Stopped {
   try {
-    return make(sources);
+    return make(sources, previous);
   } catch (error) {
     if (!(error instanceof SourceError)) throw error;
     return { problem: { key: `source:${error.source}`, text: error.message } };
   }
 }
 
-function make(sources: Sources): Made {
+function make(sources: Sources, previous?: MadeFiles): Made {
   const { gameVersion, pairs: list } = readList(sources.tracker), game = readGame(sources.game);
   const trainers = new Album(game.trainerPicture, AREAS.trainer);
   const pokemon = new Album(game.pokemonPicture, AREAS.round, AREAS.fiveSided);
@@ -103,7 +102,10 @@ function make(sources: Sources): Made {
     if (others.length && !pair.id.startsWith(GIVEN_TWICE)) report('alike', pair, `nothing tells it apart from ${others.map(nameOf).join(', ')}.`);
   }
   const couples = alike.map(([newer, older]): Couple => [newer.id, older.id]);
-  return { files: { pairs: { gameVersion, pictures, added, alike: couples, pairs }, points, tracker: { pairs: tracked } }, problems };
+  const files: MadeFiles = { pairs: { gameVersion, pictures, added, alike: couples, pairs }, points, tracker: { pairs: tracked } };
+  const now = openReferenceData(files), before = previous && openReferenceData(previous);
+  for (const pair of before ? gonePairs(now, before) : []) report('gone', pair, 'SyncPairsTracker no longer lists it.');
+  return { files, problems, changed: changedPairs(now, before) };
 }
 
 type Named = Pick<Pair, 'id' | 'trainer' | 'outfit' | 'pokemon'>;

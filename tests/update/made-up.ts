@@ -1,7 +1,7 @@
 // Small copies of the two sources, written the way the real ones are. Every pair and every picture in them is made up.
 import { crc32, deflateSync } from 'node:zlib';
 import { expect } from 'vitest';
-import { openReferenceData, type Points, type ReferenceData, type Role, type Type } from '../../src/engine/reference.ts';
+import { openReferenceData, type MadeFiles, type Points, type ReferenceData, type Role, type Type } from '../../src/engine/reference.ts';
 import { makeData, type Sources } from '../../update/make-data.ts';
 
 /** What the two sources know about a pair. They agree, until a test changes one of them. */
@@ -243,12 +243,12 @@ export const pointsOf = ({ size, colours, opaque }: Points, picture: number) =>
     return opaque[at] ? [...colours.subarray(at * 3, at * 3 + 3)] : null;
   });
 
-/** Runs the job, and opens its files as the page does. */
-export function run(sources: Sources) {
-  const made = makeData(sources);
+/** Runs the job, and opens its files as the page does. `previous` holds the files of the run before. */
+export function run(sources: Sources, previous?: MadeFiles) {
+  const made = makeData(sources, previous);
   if ('problem' in made) throw new Error(made.problem.text);
-  const { files: { points, ...json }, problems } = made;
-  return { data: openReferenceData({ points, ...(JSON.parse(JSON.stringify(json)) as typeof json) }), problems };
+  const { points, ...json } = made.files;
+  return { ...made, data: openReferenceData({ points, ...(JSON.parse(JSON.stringify(json)) as typeof json) }) };
 }
 
 /** The same, when nothing is wrong. */
