@@ -19,7 +19,7 @@ test('every action is pinned by its commit, with its version next to it', () => 
 
 describe('what goes online', () => {
   /** The jobs of a workflow, by their names. */
-  const jobsOf = (file: string) => Object.fromEntries(files[file].split('\njobs:\n')[1].split(/^ {2}(?=\w+:$)/m).slice(1)
+  const jobsOf = (file: string) => Object.fromEntries(files[file].split('\njobs:\n')[1].split(/^ {2}(?=[\w-]+:$)/m).slice(1)
     .map((job) => [job.slice(0, job.indexOf(':')), job]));
   const { publish, ...others } = jobsOf('ci.yml');
   const MAIN = { repository: 'jrazorx/SyncPairsScanner', ref: 'refs/heads/main' };
