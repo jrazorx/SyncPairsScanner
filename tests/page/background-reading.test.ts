@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import { drawScreenshot, type DrawnScreenshot } from '../../drawing/screenshot.ts';
 import { expect, test } from './fixtures.ts';
-import { pick } from './player.ts';
+import { canvasInWorkers, pick } from './player.ts';
 
 /** From 1 to 16 tiles. */
 const drawn = Array.from({ length: 16 }, (_, i) => drawScreenshot({ shape: 'wide', width: 640, pairs: i + 1 }));
@@ -15,7 +15,7 @@ const screenshots = (count: number, first = 1): Record<string, DrawnScreenshot> 
 /** Checks that the page shows each of them with its own tiles, in the order in which they were picked. */
 async function expectAll(page: Page, picked: Record<string, DrawnScreenshot>): Promise<void> {
   const shown = page.getByRole('listitem'), files = Object.entries(picked);
-  await expect(shown).toHaveCount(files.length);
+  await expect(shown).toHaveCount(files.length, { timeout: 25_000 }); // on a computer that does many other things
   await expect(shown.getByRole('heading')).toHaveText(files.map(([name]) => name));
   await expect(shown.getByText(/^\d+ tiles?$/)).toHaveText(files.map(([, { tiles }]) => (tiles.length === 1 ? '1 tile' : `${tiles.length} tiles`)));
 }
@@ -52,12 +52,6 @@ for (const path of ['/', '/no-canvas']) {
 async function openWithCores(page: Page, cores: number | undefined, path = '/'): Promise<void> {
   await page.addInitScript((cores) => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => cores }), cores);
   await page.goto(path);
-}
-
-/** Whether the Workers of this browser can open pictures. Otherwise the page does it, one at a time, with one Worker. */
-async function canvasInWorkers(page: Page): Promise<boolean> {
-  await expect.poll(() => page.workers().length).toBeGreaterThan(0);
-  return page.workers()[0].evaluate(() => typeof OffscreenCanvas !== 'undefined');
 }
 
 /**

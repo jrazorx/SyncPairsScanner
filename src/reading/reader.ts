@@ -26,12 +26,13 @@ async function answer(question: Question): Promise<Answer> {
     reference = JSON.parse(question.reference);
     return { opens: !!pen };
   }
-  return 'picture' in question ? { reading: readScreenshot(question.picture, reference) } : read(question.file, pen!);
+  if ('picture' in question) return { reading: readScreenshot(question.picture, reference) };
+  const bitmap = 'bitmap' in question ? question.bitmap : await createImageBitmap(question.file).catch(() => null);
+  return bitmap ? read(bitmap, pen!) : { problem: 'cannot be opened' };
 }
 
-async function read(file: File, pen: OffscreenCanvasRenderingContext2D): Promise<Answer> {
-  const { canvas } = pen, bitmap = await createImageBitmap(file).catch(() => null);
-  if (!bitmap) return { problem: 'cannot be opened' };
+async function read(bitmap: ImageBitmap, pen: OffscreenCanvasRenderingContext2D): Promise<Answer> {
+  const { canvas } = pen;
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
   pen.drawImage(bitmap, 0, 0);

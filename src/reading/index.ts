@@ -68,6 +68,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 const textOf = (id: string) => document.getElementById(id)!.textContent!;
 
+/**
+ * Firefox opens the files of a Worker on the thread of the page, which stops for each one: several at once stop it for more
+ * than 0.1 s. The ones of an image of the page, it opens aside. Nothing but its name tells.
+ */
+const STOPS_THE_PAGE = navigator.userAgent.includes('Firefox/');
+
+/** Between two steps that hold the page: it shows what has changed, and answers the player. */
+const pause = () => new Promise((turn) => setTimeout(turn));
+
 /** A Worker, which answers one question at a time. */
 class Reader {
   readonly #worker = new Worker(address);
@@ -76,19 +85,31 @@ class Reader {
 
   /** Fails when something unexpected happens, here or in the Worker. */
   async read(file: File): Promise<FileReading> {
-    return await this.opens ? await this.#ask({ file }) as FileReading : this.#openHere(file);
+    const opens = await this.opens;
+    if (opens && !STOPS_THE_PAGE) return await this.#ask({ file }) as FileReading;
+
+    const address = URL.createObjectURL(file), image = new Image();
+    try {
+      if (!opens) await pause();
+      image.src = address;
+      if (!await image.decode().then(() => true, () => false)) return { problem: 'cannot be opened' };
+      if (!opens) return await this.#readHere(image);
+      const bitmap = await createImageBitmap(image);
+      return await this.#ask({ bitmap }, [bitmap]) as FileReading;
+    } finally {
+      URL.revokeObjectURL(address);
+    }
   }
 
   stop(): void {
     this.#worker.terminate();
   }
 
-  /** Slower than in the Worker, and the page waits meanwhile. */
-  async #openHere(file: File): Promise<FileReading> {
-    const address = URL.createObjectURL(file), image = new Image(), canvas = document.createElement('canvas');
+  /** For a Worker without a canvas. Slower, and the page waits meanwhile. */
+  async #readHere(image: HTMLImageElement): Promise<FileReading> {
+    await pause();
+    const canvas = document.createElement('canvas');
     try {
-      image.src = address;
-      if (!await image.decode().then(() => true, () => false)) return { problem: 'cannot be opened' };
       canvas.width = image.naturalWidth;
       canvas.height = image.naturalHeight;
       const pen = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -98,7 +119,6 @@ class Reader {
       return reading.tiles.length ? { reading, strip: await cutStrip(document.createElement('canvas'), canvas, reading) } : { reading };
     } finally {
       freeCanvas(canvas);
-      URL.revokeObjectURL(address);
     }
   }
 

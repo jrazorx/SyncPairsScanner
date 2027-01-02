@@ -5,7 +5,8 @@ import type { Picture, ScreenshotReading } from '../engine/index.ts';
 export type Question =
   | { reference: string }
   | { file: File }
-  /** The same file, opened by the page, for a reader that cannot do it. */
+  /** The same file, once the page has opened it: as the browser holds it, or its pixels for a reader without a canvas. */
+  | { bitmap: ImageBitmap }
   | { picture: Picture };
 
 export type Answer =
